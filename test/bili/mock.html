@@ -1,0 +1,58 @@
+<!doctype html><html lang="zh"><meta charset="utf-8">
+<title>离线测试表单</title>
+<style>body{font:15px "Microsoft YaHei";max-width:900px;margin:35px auto}div,button,input,label{margin:6px;padding:3px}
+.ql-editor{min-height:80px;border:1px solid gray}input{width:420px}input[type=checkbox]{width:auto}
+.tag-pre-wrp span{margin-right:12px}p{margin:0}</style>
+<h2>离线验证页</h2>
+<div class="upload-area">上传视频<input id="video" name="buploader" type="file" accept=".mp4,.flv,.avi"></div>
+<input type="file" accept=".txt" id="text">
+<div id="tasks"></div>
+<div id="fields" hidden>
+ <input placeholder="请输入稿件标题" id="title">
+ <input placeholder="请选择符合您视频内容的创作声明" value="内容无需标注">
+ <div class="select-controller"><button class="select-item-cont">vlog</button></div>
+ <div class="drop-list-v2-item-cont" hidden><button class="item-cont-main">游戏日常</button><button class="item-cont-main">游戏</button></div>
+ <div class="tag-pre-wrp"></div>
+ <input placeholder="按回车键Enter创建标签" id="tag">
+ <div class="archive-info-editor"><div class="ql-editor" contenteditable="true"><p><br></p></div><div class="ql-clipboard" hidden></div></div>
+ <button id="batch" class="forbidden">加入合集</button>
+ <div class="season-select"><button class="season-enter-text-default">请选择合集</button></div>
+ <div class="season-item" hidden><button class="season-item-title">IIDX-111</button><button class="season-item-title">IIDX-11</button><button class="season-item-title">IIDX-12</button></div>
+ <div class="video-season-checkbox-item" hidden><label><input type="checkbox"><span class="bcc-checkbox-label">此稿件不生成更新推送</span></label></div>
+ <label><input type="checkbox" checked id="watermark">添加水印</label>
+ <button class="forbidden">添加封面</button><button class="forbidden">存草稿</button><button class="forbidden">立即投稿</button>
+</div>
+<script>
+const $=s=>document.querySelector(s);
+const spec=window.fixture||{};
+window.selections=0;window.forbidden=0;window.editBeforeSuccess=0;
+if(spec.login){const gate=document.createElement('div');gate.innerText='扫码登录';gate.id="gate";document.body.prepend(gate)}
+if(spec.missing)document.querySelectorAll('.season-item-title')[1].innerText='IIDX 11';
+if(spec.ambiguous)$('.upload-area').append($('#video').cloneNode());
+for(const node of document.querySelectorAll('.forbidden,#text,#watermark'))node.addEventListener('click',()=>++window.forbidden);
+function complete(){
+ $('#tasks').innerHTML='<div class="task-status task-status-success task-status-selected"><span class="text">上传完成</span></div><div class="file-item-content-status-text"><span class="success">上传完成</span></div>';
+}
+$('#video').onchange=()=>{
+ ++window.selections;
+ $('#fields').hidden=false;$('.upload-area').hidden=true;
+ $('#title').value=$('#video').files[0].name.replace(/\.mp4$/,'');
+ $('#tasks').innerHTML='<div class="task-status task-status-pending task-status-selected"><span class="text">上传中...</span> 100%</div>';
+ if(spec.fail){$('#tasks').innerHTML='<div class="task-status task-status-error"><span class="text">上传失败</span></div>';return}
+ if(!spec.hold)setTimeout(complete,spec.delay??125);
+};
+$('#fields').addEventListener('input',()=>{if(!$('.task-status-success'))++window.editBeforeSuccess});
+$('.select-item-cont').onclick=()=>$('.drop-list-v2-item-cont').hidden=false;
+for(const choice of document.querySelectorAll('.item-cont-main'))choice.onclick=()=>{
+ $('.select-item-cont').innerText=choice.innerText;$('.drop-list-v2-item-cont').hidden=true;
+};
+$('#tag').onkeydown=e=>{
+ if(e.keyCode!==13||!e.target.value)return;
+ const n=document.createElement('span');n.className='label-item-v2-content';n.innerText=e.target.value;$('.tag-pre-wrp').append(n);e.target.value='';
+};
+$('.season-enter-text-default').onclick=()=>$('.season-item').hidden=false;
+for(const item of document.querySelectorAll('.season-item-title'))item.onclick=()=>{
+ const label=$('.season-enter-text-default');label.className='season-enter-text-name';label.innerText=item.innerText;
+ $('.season-item').hidden=true;$('.video-season-checkbox-item').hidden=false;
+};
+</script></html>

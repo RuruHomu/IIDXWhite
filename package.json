@@ -1,0 +1,18 @@
+{
+  "name": "iidx-white",
+  "version": "1.0.0-beta.1",
+  "private": true,
+  "dependencies": {
+    "@ffmpeg-installer/ffmpeg": "1.1.0",
+    "@ffprobe-installer/ffprobe": "2.1.2",
+    "@tesseract.js-data/eng": "1.0.0",
+    "@tesseract.js-data/jpn": "1.0.0",
+    "obs-websocket-js": "5.0.9",
+    "playwright-core": "1.66.1",
+    "pngjs": "7.0.0",
+    "tesseract.js": "6.0.1"
+  },
+  "scripts": {
+    "test": "node --test test/cuts.test.cjs test/recording.test.cjs test/bili/form.test.cjs test/bili/queue.test.cjs"
+  }
+}

@@ -1,0 +1,81 @@
+using System;
+using System.IO;
+using System.Text;
+using System.Windows.Forms;
+using System.Threading;
+using System.Drawing;
+using System.Collections.Generic;
+using System.Web.Script.Serialization;
+using Microsoft.Web.WebView2.Core;
+using Microsoft.Web.WebView2.WinForms;
+using System.Runtime.InteropServices;
+
+namespace IIDX {
+ using Map=Dictionary<string,object>;
+ static class App {
+  public const string Caption="IIDX 白灯录像助手";
+  public static readonly string Base=AppDomain.CurrentDomain.BaseDirectory;
+  public static readonly string Home=Environment.GetEnvironmentVariable("IIDX_HOME")??Base;
+  public static bool Smoke, Local, Closing;
+  public static string Data, Profiles;
+  public static Icon Icon;
+  public static readonly Encoding Utf8=new UTF8Encoding(false);
+  static readonly JavaScriptSerializer Json=new JavaScriptSerializer { MaxJsonLength=128*1024*1024, RecursionLimit=64 };
+  public static string Serialize(object value){return Json.Serialize(value);}
+  public static Map Decode(string text){return Json.Deserialize<Map>(text);}
+  public static string Get(Map m,string key) {return m!=null&&m.ContainsKey(key)?Convert.ToString(m[key]):"";}
+  public static bool Yes(Map m,string key){return m!=null&&m.ContainsKey(key)&&true.Equals(m[key]);}
+  public static void Fail(string message){
+   Environment.ExitCode=1;
+#if IIDX_FIXTURE
+   bool silent=true;
+#else
+   bool silent=Smoke;
+#endif
+   if(silent){
+    if(Data!=null&&Directory.Exists(Data))File.WriteAllText(Path.Combine(Data,"error.txt"),message,Utf8);
+   }else MessageBox.Show(message,Caption,MessageBoxButtons.OK,MessageBoxIcon.Warning);
+  }
+  public static WebView2 View(){
+   return new WebView2 {Dock=DockStyle.Fill,DefaultBackgroundColor=Color.FromArgb(13,18,27),AllowExternalDrop=false};
+  }
+  public static void Secure(CoreWebView2 w,bool local){
+   var s=w.Settings;
+   s.AreHostObjectsAllowed=false;s.IsWebMessageEnabled=local;
+   s.AreDevToolsEnabled=false;s.IsPasswordAutosaveEnabled=false;s.IsGeneralAutofillEnabled=false;
+   s.IsStatusBarEnabled=false;s.IsZoomControlEnabled=true;
+   w.NewWindowRequested+=(o,e)=>{e.Handled=true;};
+   w.PermissionRequested+=(o,e)=>{e.State=CoreWebView2PermissionState.Deny;};
+   w.DownloadStarting+=(o,e)=>{e.Cancel=true;};
+   w.LaunchingExternalUriScheme+=(o,e)=>{e.Cancel=true;};
+  }
+  [DllImport("user32.dll")] static extern bool SetProcessDpiAwarenessContext(IntPtr value);
+  [STAThread]
+  static void Main(string[] args){
+   Smoke=Array.IndexOf(args,"--self-test")>=0;
+   Local=Smoke||Array.IndexOf(args,"--local")>=0;
+   try{SetProcessDpiAwarenessContext((IntPtr)(-4));}catch{}
+   Application.EnableVisualStyles();Application.SetCompatibleTextRenderingDefault(false);
+   try{
+    Data=Smoke?Path.Combine(Home,"验收",DateTime.Now.ToString("yyyyMMdd-HHmmss-fff")):Path.Combine(Home,"IIDX 数据");
+    Profiles=Smoke?Path.Combine(Data,"profile"):Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"IIDXWhite","Profiles");
+#if IIDX_FIXTURE
+    Data=Path.Combine(Home,"fixture-"+Guid.NewGuid().ToString("N").Substring(0,8));
+    Profiles=Path.Combine(Data,"profile");
+#endif
+    Directory.CreateDirectory(Data);Directory.CreateDirectory(Profiles);
+    Icon=Icon.ExtractAssociatedIcon(Application.ExecutablePath);
+    bool first;
+    using(var mutex=new Mutex(true,Smoke?"Local\\IIDXWhite.test."+Guid.NewGuid().ToString("N"):"Local\\IIDXWhite.Studio.34",out first)){
+     if(!first){MessageBox.Show("助手已经在运行，请切换到已打开的窗口。",Caption);return;}
+     try{
+      if(String.IsNullOrEmpty(CoreWebView2Environment.GetAvailableBrowserVersionString()))throw new Exception();
+     }catch{
+      Fail("缺少 Microsoft Edge WebView2 运行时。请先安装 WebView2 Evergreen x64，再启动助手。");return;
+     }
+     Application.Run(new Studio());
+    }
+   }catch(Exception e){Fail("启动失败，请检查程序所在目录是否可写。\r\n"+e.Message);}
+  }
+ }
+}

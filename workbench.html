@@ -1,0 +1,316 @@
+<!DOCTYPE html><html lang="zh"><meta charset="utf-8"><title>白灯录像助手</title>
+<style>
+*{box-sizing:border-box}body{background:#10141e;color:#ebf4ff;font:15px/1.6 "Microsoft YaHei",system-ui;margin:24px auto;padding:0 16px;max-width:1150px}header,nav,.bar{display:flex;align-items:center;gap:10px;flex-wrap:wrap}header{justify-content:space-between}h1{margin:0;font-size:26px}small,p,#status{color:#a5b5ce}nav{margin:22px 0}section,dialog{background:#192131;color:inherit;border:1px solid #2b374a;padding:20px;border-radius:14px;margin-bottom:16px}
+button,input,textarea,select{border:1px solid #384762;background:#111827;color:inherit;font:inherit;border-radius:7px;padding:7px 12px;max-width:100%}button{cursor:pointer}button:hover{border-color:#79e5d2}button.on,.main{background:#74e4ce;color:#0b222c;font-weight:bold}textarea,canvas{display:block;width:100%;margin:12px 0}canvas{background:#070b12;cursor:crosshair;touch-action:none}input[type=number]{width:110px}pre{white-space:pre-wrap;overflow:auto;max-height:155px;font:13px/1.6 Consolas,monospace;color:#b2c6e2}dialog{width:800px;margin:auto;max-height:94vh;overflow:auto}dialog::backdrop{background:#050811c9}#pic{width:100%}article{padding:12px 0;border-bottom:1px solid #344157;display:flex;gap:10px;align-items:center;flex-wrap:wrap}article b{flex:1}label{display:inline-block}strong{color:#7de9d4}#err{color:#ffba83}h2{font-size:18px;margin:0 0 12px}#results{max-height:550px;overflow:auto}#sel{width:100%;margin:8px 0}
+#pic{display:block;aspect-ratio:16/9;object-fit:contain;background:#06090d;border-radius:8px}
+#timing{margin:12px 0}#timing button{font-size:14px;padding:5px 12px}
+#pictureTime{margin-left:auto;font-variant-numeric:tabular-nums}
+#editor .bar h2{margin:0;flex:1}
+#editor .bar:first-child{margin-bottom:14px}
+#editor input[type=number]{width:154px;font-variant-numeric:tabular-nums}
+#cutNote{color:#ffcc90}#source,#cutNote{margin:8px 0;overflow-wrap:anywhere}
+#editor p{font-size:14px}
+article small{flex-basis:100%}
+#recordFile{display:block;overflow-wrap:anywhere}
+#recordState.warning{color:#ffbf83}
+button:disabled{opacity:.55;cursor:default}
+</style>
+<style>
+:root{color-scheme:dark;--a:#79ecd2;--soft:#a9bad3;--pink:#ff9cbc}
+body{background:#0d121b;color:#edf4ff;max-width:1184px;margin:22px auto 38px;font-size:14px;letter-spacing:.08px}
+header{align-items:center;padding:1px 3px}h1{font-size:24px;line-height:1.34;font-weight:700;letter-spacing:.4px}
+.brand{display:flex;align-items:center;gap:14px}.brand small{color:var(--a);letter-spacing:2.6px;font-size:10px;font-weight:700}
+.logo{width:48px;height:48px;background:#172d35;color:var(--a);border:1px solid #2e595e;border-radius:14px;padding:8px}
+#status{font-size:13px;color:#c0f6e7;background:#152e32;border:1px solid #265053;border-radius:19px;padding:5px 14px;max-width:56%;overflow-wrap:anywhere}
+nav{margin:18px 0 15px;gap:3px;border-bottom:1px solid #263347}
+nav button{background:transparent;border:0;border-radius:0;border-bottom:2px solid transparent;color:#a3b4cb;padding:9px 18px}
+nav button.on{background:transparent;color:var(--a);border-color:var(--a)}
+section,dialog{background:#151d2b;border-color:#2a374a;padding:18px 22px;border-radius:14px;margin-bottom:14px}
+section h2{font-size:17px;line-height:1.6}section .bar h2{margin:0}
+.sub{margin:6px 0 0;color:#aec1da}section textarea{resize:vertical;background:#0e1521;line-height:1.6}
+#files{min-height:66px}input,button,textarea,select{border-color:#364761;transition:background-color .12s}
+button{background:#1c293d}button:not(:disabled):hover{background:#253a4d}
+button.main{border-color:#74e4ce}button.main:not(:disabled):hover{background:#98f6df}
+button:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px solid #7de9d4;outline-offset:2px}
+input[type=checkbox]{width:16px;height:16px;accent-color:var(--a);vertical-align:-3px;cursor:pointer;margin-right:5px}
+#publishing .bar{margin-bottom:10px}#publishing small,section small{font-size:13px;line-height:1.55}
+.spacer{flex:1}.hint{font-size:12px;border:1px solid #34445c;border-radius:6px;padding:3px 9px;color:var(--soft)}
+#auth.ok{background:#193333;color:var(--a);border-color:#285550}#login{border-color:#a55577;color:#ffb1cc;background:#352131;font-weight:600}
+#login:hover{background:#462a40}#forget{font-size:13px;background:none;border-color:transparent;color:#a9bad3}
+#forget:hover{color:#fff}#queueCount{color:#bdd0eb;font-variant-numeric:tabular-nums}
+#err:not(:empty){margin-top:10px;background:#312629;border-radius:6px;padding:7px 10px;font-size:13px}
+#logs:empty{display:none}#logs{margin:12px 0 0;line-height:1.7;max-height:108px;padding:10px 14px;border-radius:8px;background:#0f1623}
+#results{margin-top:12px;color:var(--soft)}article b{color:#e0ebfa;min-width:265px;font-size:14px}
+article button{font-size:13px;padding:6px 9px}article strong{margin-right:4px}
+#results article:last-child{border:0}#results article small{font-size:13px}
+#autoBox{color:#e7f1fb;font-weight:500}#counts{font-size:13px;color:var(--soft)}
+#biliTitle{display:flex;align-items:center;gap:9px}
+#biliTitle svg{width:22px;height:22px;stroke:var(--pink)}
+#filesTitle{justify-content:space-between}#filesTitle button{padding:5px 12px}
+footer{font-size:12px;color:#8fa3be;text-align:center;margin-top:17px}
+dialog{margin:auto}#scanTips{font-size:13px;margin:10px 0 2px}
+@media(max-width:920px){body{margin:12px auto}section{padding:16px}#status{max-width:48%}nav button{padding:8px 11px}}
+</style>
+<header><div class="brand"><svg class="logo" viewBox="0 0 32 32" fill="none" aria-hidden="true"><path d="M4 23V9M10 28V4M16 23V9" stroke="currentColor" stroke-width="3.4" stroke-linecap="round"/><path d="M22 8 30 16 22 24Z" fill="currentColor"/></svg><div><small>BEATMANIA IIDX　/　34</small><h1>白灯录像助手</h1></div></div><strong id="status">准备中</strong></header>
+<nav id="nav"></nav>
+<main>
+<section data-t="离线剪辑">
+<div class="bar" id="filesTitle"><h2>批量导入整场录像</h2><button id="pickFiles" hidden>选择录像…</button></div><p class="sub">按练习时间从早到晚排列，每行一段。首次标注使用第一行。</p>
+<textarea id="files" rows="2">E:\完整录像.mp4</textarea>
+<div class="bar">练习日期 <input type="date" id="day"><button class="main" id="scan">开始分析</button><button id="cancel">停止扫描</button><button id="open">打开成片目录</button></div>
+<p id="scanTips">跳过黑屏前段的进场音效，保留约 0.2 秒静音黑屏，剪到结算后的紫色转场。缺少任一画面时，请在成绩列表核对起止帧。</p>
+<small>成片示例　【IIDX34】Flash Back 90's SPL HC.mp4　·　灯色缩写 HC / EXC / FC</small>
+</section>
+<section data-t="开练" hidden>
+<h2>OBS 整场录制</h2>
+<p>先打开 OBS，选择游戏和手元所在场景，确认 WebSocket 已启用（本机端口 <span id="obsPort">4455</span>）。点击开始，看到录制提示后再进游戏。</p>
+<div class="bar"><label>OBS 密码 <input id="pw" type="password" autocomplete="off" placeholder="WebSocket 密码"></label><label>游戏进程 <input id="exe" value="spice64.exe" placeholder="留空手动结束"></label><button class="main" id="begin">开始整场录制</button><button id="end" disabled>结束并处理</button></div>
+<p aria-live="polite"><strong id="recordState"></strong><small id="recordFile"></small></p>
+<div class="bar"><button id="openRecording" hidden>打开成片目录</button><button id="importRecording" hidden>转到离线剪辑</button></div>
+<small>检测到游戏后，进程消失满 12 秒才会自动停录并剪辑。进程名留空时请手动结束。保留本工具和 OBS 窗口，回放缓存照常使用。</small>
+</section>
+<section data-t="画面标注" hidden>
+<div class="bar"><h2>取一帧画面，在图中拖框</h2><button id="pickOne" hidden>选择录像…</button></div><input id="file" style="width:100%" value="E:\爆ゼニ☆がってんワーカー.mp4">
+<div class="bar"><button id="load">加载录像</button><input id="seek" type="range" min="0" max="100" step=".25" style="flex:1"><input type="number" min="0" step=".25" id="sec" value="0">秒<button id="show">取帧</button></div>
+<canvas id="cv" width="960" height="540"></canvas>
+<div class="bar"><select id="type"></select><button class="main" id="mark">保存选区</button><button id="del">移除该标注</button><button id="new">在这帧补录结算</button></div>
+<p id="areas"></p>
+<small>先用游戏和结算的固定元素定位，再在附近逐帧寻找黑屏和转场。灯色标注覆盖整个文本，包括 EX 前缀。标题和成绩只框值。段位单独标注游玩、最终合格与段位名。</small>
+</section>
+<section data-t="曲库与灯表" hidden><h2 id="db"></h2>
+<button id="update">更新曲库</button>
+<p>粘贴从查询页生成的旧灯表，或从 Excel 复制三列，依次为曲名、谱面、旧灯数字，列间为制表符。0 未白，1 HC，2 EXHC，3 FC。只会更新到更高灯。</p>
+<textarea id="hist" rows="5" placeholder="爆ゼニ☆がってんワーカー&#9;SPA&#9;1"></textarea><button id="import">导入旧灯</button>
+</section>
+<section data-t="每日记录" hidden><div class="bar"><h2>已识别的练习记录</h2><span class="spacer"></span><button id="openData">打开数据目录</button></div><pre id="daily"></pre>目录中的 daily.csv 会随处理结果更新。重叠缓存可能重复计数。</section>
+</main>
+<section>
+<div id="publishing" hidden>
+ <div class="bar">
+  <h2 id="biliTitle"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.9" stroke-linecap="round"><path d="m7 3 4 4m6-4-4 4"/><rect x="2" y="7" width="20" height="14" rx="4"/><path d="M8 12.5V16m8-3.5V16"/></svg>B 站投稿</h2>
+  <span class="hint" id="auth">未检查登录</span><span class="spacer"></span>
+  <button id="forget" hidden>清除助手登录</button><button id="login">扫码登录 B 站</button>
+ </div>
+ <div class="bar">
+  <label id="autoBox"><input type="checkbox" id="auto"> 自动上传本次新剪出的成片</label>
+  <span class="spacer"></span><span id="queueCount"></span><button id="pause" hidden>本条后暂停</button><button id="upload" disabled>继续队列</button>
+ </div>
+ <small id="deliveryHint">每首单独一稿，11、12 级分别加入 IIDX-11、IIDX-12。助手停在投稿页，封面和最终发布由你确认。</small>
+</div>
+<strong id="localOnly" hidden>仅本地处理 · B 站上传已禁用</strong>
+<div id="err" role="alert"></div><pre id="logs"></pre></section>
+<section><div class="bar"><h2>成绩与成片</h2><span id="counts"></span><span class="spacer"></span><label><input id="all" type="checkbox"> 显示跳过记录</label></div><div id="results"></div></section>
+<footer>IIDX 34　·　1P 手元布局　·　原录像始终保留</footer>
+<dialog id="editor"><div class="bar"><h2 id="editorTitle">核对这次成绩</h2><button id="close">关闭</button></div>
+<img id="pic" alt="画面预览">
+<div class="bar" id="timing"><button data-shot="first">首帧</button><button data-shot="intro">进场</button><button data-shot="score">结算</button><button data-shot="last">末帧</button><small id="pictureTime"></small></div>
+<p id="source"></p><p id="cutNote"></p>
+<div id="fields">
+<div class="bar"><label>起点 <input type="number" min="0" step="any" id="start"></label><label>终点 <input type="number" min="0" step="any" id="finish"></label><input id="dan" placeholder="仅合格时填段位，如 SP 十段"></div>
+<small>单位为秒。起点对应首帧，终点是末帧之后的时间。修改后可点击上方按钮核对。</small>
+<p>歌曲留在下方选择，填段位名会按段位合格整段处理。</p><input id="search" placeholder="输入曲名"><select id="sel"></select>
+<div class="bar">旧灯<select id="prev"></select>本次<select id="lamp"></select></div><p><input id="dj" placeholder="DJ LEVEL"><input id="score" placeholder="EX SCORE"><input id="bp" placeholder="BP"></p>
+<button id="bind" class="main">按规则核对并剪辑</button> <button id="skip">忽略</button></div></dialog>
+<script>
+const $=id=>document.getElementById(id),val=id=>$(id).value,set=(id,t)=>$(id).textContent=t,click=(id,fn)=>$(id).onclick=fn;
+const native=location.origin==='https://iidx.local'&&window.chrome?.webview;
+const calls=new Map();let requestId=0;
+if(native)native.addEventListener('message',event=>{
+ const m=event.data;
+ if(m.t!=='reply'||!calls.has(m.id))return;
+ const cb=calls.get(m.id);calls.delete(m.id);
+ m.error?cb.reject(Error(m.error)):cb.resolve(m.value);
+});
+const api=async(op,data={})=>{
+ if(native)return new Promise((resolve,reject)=>{
+  const id=++requestId;calls.set(id,{resolve,reject});
+  native.postMessage({t:'api',id,body:{op,...data}});
+ });
+ let r=await fetch(location.pathname,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({op,...data})});
+ let a=await r.json();if(a.error)throw Error(a.error);return a.value;
+};
+if(native){
+ $('pickFiles').hidden=false;$('pickOne').hidden=false;
+ $('files').value='';$('files').placeholder='选择 MP4 或 MKV，也可粘贴路径，每行一段录像';
+ click('pickFiles',async()=>{
+  const files=await api('pick',{multiple:true});if(files?.length)$('files').value=files.join('\n');
+ });
+ click('pickOne',async()=>{
+  const files=await api('pick');if(files?.length)$('file').value=files[0];
+ });
+}
+window.onunhandledrejection=e=>{set('err',e.reason.message);if($('editor').open)alert(e.reason.message)};
+let latest,catalog=[],selected,prevText='',tab=0;
+const names=['未白','HARD CLEAR','EX HARD CLEAR','FULLCOMBO CLEAR'];
+const button=(box,s,fn)=>{let b=document.createElement('button');b.textContent=s;b.onclick=fn;box.append(b);return b};
+let tabs=[...document.querySelectorAll('main section')];
+tabs.forEach((s,i)=>button($('nav'),s.dataset.t,async()=>{
+ tab=i;tabs.forEach((a,j)=>{a.hidden=i!==j;$('nav').children[j].classList.toggle('on',i===j)});
+ if(i===2&&val('files').trim()&&val('files').split('\n')[0]!==String.raw`E:\完整录像.mp4`)$('file').value=val('files').split('\n')[0];
+ if(i===4)set('daily',Object.entries(await api('daily')).reverse().map(([k,v])=>k+'   '+Object.entries(v).map(([l,n])=>l+' '+n).join('   ')).join('\n')||'还没有记录');
+}));
+$('nav').children[location.hash==='#practice'?1:0].click();
+const opts={game:'游戏中 · 固定轨道',result:'结算页 · 固定字样',stage:'段位游玩专属',pass:'段位最终合格',rank:'段位名',title:'结算曲名',dj:'DJ LEVEL',score:'EX SCORE',bp:'BP'};
+names.forEach((s,i)=>{opts['lamp'+i]='本次 '+s;opts['old'+i]='旧灯 '+s});
+for(let c of ['SPB','SPN','SPH','SPA','SPL','DPN','DPH','DPA','DPL'])opts[c]='谱面 '+c;
+for(let [k,v] of Object.entries(opts))$('type').add(new Option(v,k));
+for(let k of ['prev','lamp']){ $(k).add(new Option('未知',-1));names.forEach((s,i)=>$(k).add(new Option(s,i))) }
+function render(rows){
+ let box=$('results');box.replaceChildren();
+ for(let r of rows){
+  if(!$('all').checked&&['未白','已忽略','没有升灯','等级不符'].includes(r.status))continue;
+  let a=document.createElement('article'),b=document.createElement('b'),s=document.createElement('strong');
+  b.textContent=r.date+'　'+(r.dan||[r.title,r.chart,names[r.lamp]].join(' '))+'　'+Math.floor(r.at/60)+':'+String(Math.floor(r.at%60)).padStart(2,'0');s.textContent=r.status;
+  a.append(b,s);
+  if(!r.out)button(a,'核对',()=>edit(r));else{
+   button(a,'首尾预览',()=>edit(r));
+   button(a,'投稿信息',()=>alert(r.meta.title+'\n'+r.meta.desc+'\n'+r.meta.tags.join(' / ')+'\n游戏分区 · '+(r.meta.group||'不加入合集')+'\n核对“此稿件不生成更新推送”\n'+r.out));
+   if(!latest.noUpload){
+    const send=async(op,params={})=>{set('err','');await api(op,{id:r.id,...params});await refresh()};
+    if(!r.phase)button(a,'上传',()=>send('upload'));
+    if(r.pageOpen)button(a,'查看投稿页',()=>send('focus'));
+    if(r.pageOpen&&['review','uncertain'].includes(r.phase))button(a,'只读复核',()=>send('verify'));
+    if(['review','uncertain','ready','blocked','queued','duplicate','login'].includes(r.phase))button(a,'已处理',()=>{
+     if(confirm('将此条从待办中移除？这只会更新本地记录，不会替你发布。'))return send('handled');
+    });
+    if(!r.pageOpen&&['review','uncertain','done','ready','duplicate'].includes(r.phase))button(a,'允许重传',()=>{
+     if(confirm('请先检查创作中心，确认这条需要重新上传。允许后还要手动点击上传。'))return send('retry',{confirm:true});
+    });
+   }
+  }
+  if(!r.out&&r.edit?.warning){let n=document.createElement('small');n.textContent=r.edit.warning;a.append(n)}
+  if(r.note){let n=document.createElement('small');n.textContent=r.note;a.append(n)}
+  box.append(a);
+ }
+ if(!box.children.length)box.textContent='暂无待处理成绩';
+}
+async function refresh(){
+ latest=await api('view');let v=latest;
+ $('publishing').hidden=v.noUpload;$('localOnly').hidden=!v.noUpload;
+ if(v.noUpload)$('auto').checked=false;
+ if(!v.noUpload){
+  const u=v.delivery;
+  const labels={unknown:'未检查登录',checking:'正在检查',login:'请用手机扫码',ready:'登录已验证'};
+  set('auth',labels[u.auth]);$('auth').classList.toggle('ok',u.auth==='ready');
+  $('forget').hidden=!v.desktop;
+  $('upload').disabled=!u.waiting||!!u.check||!!v.busy||v.owner;
+  $('pause').hidden=!u.active;$('pause').disabled=u.paused;
+  set('pause',u.paused?'本条后将暂停':'本条后暂停');
+  set('queueCount','排队 '+u.waiting+'　待核对 '+u.check+'　待选封面 '+u.ready);
+  set('login',u.auth==='ready'?'检查登录':'扫码登录 B 站');
+  if(v.owner)$('auto').checked=!!v.uploadOnExit;
+  if(u.check)set('deliveryHint','请先核对下方成绩中的异常稿件。可在原窗口修正后只读复核，或手动标记已处理。');
+  else if(u.auth==='login')set('deliveryHint','请用哔哩哔哩 App 扫描官方登录页的二维码，在手机确认后点击继续队列。');
+  else set('deliveryHint','每首单独一稿，11、12 级分别加入 IIDX-11、IIDX-12。请在原窗口选封面并手动发布。');
+ }
+ $('cancel').disabled=!v.busy||!!v.delivery?.active;
+ set('counts',v.rows.length+' 次结算　'+v.rows.filter(r=>r.out).length+' 首成片');
+ set('obsPort',v.obsPort);
+ const rec=v.recording,last=v.lastRecording;
+ for(const k of ['begin','pw','exe','auto','scan','login','forget'])$(k).disabled=v.owner||!!v.busy;
+ $('end').disabled=!v.owner||!!v.busy;
+ const phase=rec?.manual?'手动结束':rec?.remaining!=null?'等待进程恢复 · '+rec.remaining+' 秒后停录':rec?.seen?'已检测到游戏 · '+rec.exe:'等待游戏启动 · '+rec?.exe;
+ const result=last?.error||(!last?.total&&last?.file?'没有识别到结算，请核对原录像':last?.total?'本场处理完成 · '+last.total+' 次结算 · 导出 '+last.exported+' 首 · 待核对 '+last.review+' 条':'准备就绪后点击开始');
+ set('recordState',v.busy||(rec?'● 已录制 '+Math.floor(rec.elapsed/60)+' 分 '+(rec.elapsed%60)+' 秒　'+phase:result));
+ $('recordState').classList.toggle('warning',!v.busy&&!!(last?.error||(last?.file&&!last?.total)));
+ set('recordFile',last?.file?'整场录像　'+last.file:'');
+ $('openRecording').hidden=!last?.exported||!!v.busy;
+ $('importRecording').hidden=!!v.busy||!last?.file||!!last?.total;
+ set('status',v.busy||(v.owner?'● 录制中':'待机 · '+v.count+' 张谱面'));
+ set('db',v.count+' 张谱面　/　'+v.known+' 条历史记录');
+ const nextLogs=v.logs.slice(-6).join('\n');
+ if($('logs').textContent!==nextLogs){set('logs',nextLogs);$('logs').scrollTop=$('logs').scrollHeight}
+ set('areas','已标注　'+v.areas.map(k=>k==='layout34'?'34 代 SP 预设':opts[k]).join(' · '));
+ let txt=JSON.stringify(v.rows);if(txt!==prevText){prevText=txt;render(v.rows)}
+ for(const b of $('results').querySelectorAll('button'))b.disabled=!!(v.busy||v.owner)&&!['查看投稿页','投稿信息'].includes(b.textContent);
+ if(catalog.length!==v.count)catalog=await api('list');
+}
+$('all').onchange=()=>render(latest.rows);
+const auto=()=>$('auto').checked;
+for(let k of ['cancel','login','open','openData','pause','update'])click(k,async()=>{set('err','');await api(k);if(k==='update')catalog=[]});
+click('upload',async()=>{set('err','');await api('resume');await refresh()});
+click('forget',async()=>{
+ if(confirm('清除本助手的 B 站登录和站点数据？请先保存重要稿件并关闭助手里的 B 站窗口。日常 Edge 不受影响。'))await api('forget',{confirm:true});
+});
+click('import',()=>api('history',{text:val('hist')}));
+click('scan',async()=>{set('err','');if(!val('files').trim())throw Error('请先选择录像');return api('scan',{files:val('files').split(/\r?\n/).filter(x=>x.trim()),date:val('day'),upload:auto()})});
+click('begin',async()=>{
+ set('err','');$('begin').disabled=true;
+ try{await api('begin',{password:val('pw'),exe:val('exe'),upload:auto()})}
+ finally{$('pw').value='';await refresh()}
+});
+click('end',async()=>{
+ set('err','');$('end').disabled=true;
+ try{await api('finish',{upload:auto()})}finally{await refresh()}
+});
+click('openRecording',()=>api('open'));
+click('importRecording',()=>{
+ const f=latest.lastRecording.file,files=$('files');
+ if(!files.value.trim()||files.value===files.defaultValue)files.value=f;
+ else if(!files.value.split(/\r?\n/).includes(f))files.value=files.value.trimEnd()+'\n'+f;
+ $('nav').firstChild.click();
+});
+const cv=$('cv'),ctx=cv.getContext('2d');let img,a,base,active,serial=0;
+function draw(){
+ ctx.drawImage(img,0,0,960,540);
+ if(a){ctx.strokeStyle='#34ffcb';ctx.lineWidth=2;ctx.strokeRect(a[0]*960,a[1]*540,a[2]*960,a[3]*540)}
+}
+async function seek(){
+ let n=++serial,v={f:val('file'),t:+val('sec')};active=null;a=null;
+ let pic=new Image();pic.src='data:image/png;base64,'+await api('image',v);await pic.decode();if(n!==serial)return;
+ img=pic;active=v;draw()
+}
+click('load',async()=>{$('seek').max=Math.max(0,await api('info',{f:val('file')})-.15);$('sec').value=$('seek').value=0;await seek()});
+click('show',seek);$('seek').oninput=()=>$('sec').value=val('seek');$('seek').onchange=seek;
+function pt(e){let r=cv.getBoundingClientRect();return [(e.clientX-r.left)/r.width,(e.clientY-r.top)/r.height].map(x=>Math.min(1,Math.max(0,x)))}
+cv.onpointerdown=e=>{if(active){cv.setPointerCapture(e.pointerId);base=pt(e)}};
+cv.onpointermove=e=>{if(!base)return;let [x,y]=base,[u,v]=pt(e);a=[Math.min(x,u),Math.min(y,v),Math.abs(x-u),Math.abs(y-v)];draw()};
+cv.onpointerup=cv.onpointercancel=()=>base=null;
+click('mark',async()=>{if(!a||!active)throw Error('请先取帧并拖框');await api('mark',{...active,a,k:val('type')});set('err','已保存 '+opts[val('type')]);await refresh()});
+click('del',()=>api('mark',{k:val('type')}));
+click('new',async()=>{if(!active)throw Error('请先取结算帧');let id=await api('new',{...active,date:val('day')});await refresh();await edit(latest.rows.find(r=>r.id===id))});
+function choices(key){
+ let s=$('sel');s.length=0;s.add(new Option('请选择准确谱面',''));let q=val('search').trim().toLowerCase();
+ for(let r of catalog)if(r.key===key||(s.length<150&&r.title.toLowerCase().includes(q)))s.add(new Option(r.title+'　'+r.chart+' ★'+r.level+'　'+r.notes+' notes',r.key,false,r.key===key));
+}
+$('search').oninput=()=>choices();
+let activeRow,shotSerial=0;
+async function preview(shot){
+ const r=activeRow,sequence=++shotSerial;
+ const start=r.out?0:Number(val('start'));
+ const omitted=r.edit?.omit;
+ const end=r.out?r.end-r.start-(omitted?omitted[1]-omitted[0]:0):Number(val('finish'));
+ const score=r.at-(r.out?r.start:0);
+ const t={first:start,intro:Math.min(start+3.25,score),score,last:Math.max(start,end-1/60)}[shot];
+ if(!Number.isFinite(t)||start<0||end<=start||end>(r.out?r.d+.1:r.d+.001))throw Error('请核对起止时间');
+ for(const b of $('timing').querySelectorAll('button'))b.classList.toggle('on',b.dataset.shot===shot);
+ set('pictureTime','读取中…');
+ const tail=shot==='last'&&(r.out||end>=r.d-.0001);
+ const image=await api('image',{f:r.out||r.f,t,tail:!!tail});
+ if(sequence!==shotSerial||!$('editor').open)return;
+ if(!image){set('pictureTime','此处没有画面');$('pic').removeAttribute('src');return}
+ $('pic').src='data:image/png;base64,'+image;
+ await $('pic').decode().catch(()=>{});
+ if(sequence===shotSerial)set('pictureTime',(r.out?'成片 ':'原片 ')+(tail?'最后一帧':t.toFixed(3)+' 秒'));
+}
+for(const b of $('timing').querySelectorAll('button'))b.onclick=()=>preview(b.dataset.shot);
+async function edit(r){
+ activeRow=r;selected=r.id;
+ $('fields').hidden=!!r.out;
+ set('bind',auto()?'按规则核对、剪辑并上传':'按规则核对并剪辑');
+ set('editorTitle',r.out?r.meta.title:'核对这次成绩');
+ set('source',r.out||r.f+(r.notes?' · '+r.notes+' NOTES':'')+' · 结算 '+r.at+' 秒 / 总长 '+r.d.toFixed(2)+' 秒');
+ const omit=r.edit?.omit;
+ const lead=r.edit?.startFrame==null?'':'静音黑屏 '+(r.edit.blackEnd-r.edit.startFrame)+' 帧';
+ set('cutNote',[r.edit?.warning,lead,omit?'略过结算等待 '+(omit[1]-omit[0]).toFixed(1)+' 秒':''].filter(Boolean).join(' · '));
+ for(let k of ['start','dan','prev','lamp','dj','score','bp'])$(k).value=r[k]??'';
+ $('finish').value=r.end;$('search').value=r.title||'';choices(r.key);
+ $('pic').removeAttribute('src');$('editor').showModal();await preview(r.out?'last':'score');
+}
+click('close',()=>$('editor').close());click('skip',async()=>{await api('skip',{id:selected});$('editor').close()});
+click('bind',async()=>{
+ await api('bind',{id:selected,key:val('sel'),end:val('finish'),upload:auto(),...Object.fromEntries(['start','dan','prev','lamp','dj','score','bp'].map(k=>[k,val(k)]))});
+ $('editor').close();await refresh()
+});
+refresh();setInterval(refresh,1800);
+</script></html>
