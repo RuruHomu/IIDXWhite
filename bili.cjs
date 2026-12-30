@@ -1,26 +1,54 @@
 'use strict';
 const fs=require('node:fs'),path=require('node:path');
-const {deliver,fillAndVerify}=require('./bili-form.cjs');
+const {randomUUID}=require('node:crypto');
+const {deliver,fillAndVerify,applyCover,submitBatch}=require('./bili-form.cjs');
+const {publishFields,drawCover}=require('./bili-settings.cjs');
 const {clipTitle}=require('./export.cjs');
-const lamps=['未白','HARD CLEAR','EX HARD CLEAR','FULLCOMBO CLEAR'], tags=['IIDX','BEMANI','音游','beatmania','手元'];
-function meta(r){
+const lamps={'-4':'ASSIST CLEAR','-3':'EASY CLEAR','-2':'CLEAR',0:'未白',1:'HARD CLEAR',2:'EX HARD CLEAR',3:'FULLCOMBO CLEAR'};
+// Existing recordings keep their original description. New installations
+// have no assumptions about the player's controller or play style.
+const legacyPosting=Object.freeze({device:'凤凰台',style:'1P 手首皿'});
+function postingFields(fields={}){
+ const single=value=>{
+  if(value==null)return '';
+  if(typeof value!=='string'||/[\u0000-\u001f\u007f]/u.test(value)||value.trim().length>60)
+   throw Error('设备和手法请各填一行，最多 60 个字。');
+  return value.trim();
+ };
+ return {device:single(fields.device),style:single(fields.style)};
+}
+function meta(r,preferences=r.publish){
+ const p=publishFields(preferences);
  let title=clipTitle(r);
  const field=(label,value)=>value!=null&&value!==''?label+'：'+value:'';
- const details=r.dan?['段位认定　'+r.dan+' 合格']:[
-  '曲名：'+r.title,'难度：'+r.chart+' ★'+r.level,'通关：'+lamps[r.lamp],
+ const details=r.dan?[(r.dan==='段位认定'?'':'段位认定　')+r.dan+' 合格']:r.boundary?['IIDX '+(r.gameVersion||'')+' 单曲实录']:[
+  '曲名：'+r.title,'难度：'+r.chart+' '+r.level+' 级','通关：'+lamps[r.lamp],
   field('DJ LEVEL',r.dj),field('EX SCORE',r.score),field('BP',r.bp)
  ];
- let desc=details.concat(['设备：凤凰台','手法：1P 手首皿',field('日期',r.date)]).filter(Boolean).join('\n');
- return {title,desc,tags,category:'游戏',group:!r.dan&&[11,12].includes(r.level)?'IIDX-'+r.level:'',quiet:true};
+ const profile=r.posting||legacyPosting;
+ let desc=details.concat([field('设备',profile.device),field('手法',profile.style),field('日期',r.date)]).filter(Boolean).join('\n');
+ // Local paths and the original image never go to a page script.
+ return {title,desc,tags:p.tags,category:'游戏',group:p.join?p.group:'',quiet:p.quiet,
+   autoPublish:p.autoPublish,cover:p.autoPublish?p.cover:'',declaration:'内容无需标注'};
 }
 const labels={
  queued:'已排队',opening:'打开投稿页',login:'等待扫码',sending:'上传中',checking:'核对表单',
- ready:'待选封面',review:'待核对表单',uncertain:'核对上传结果',blocked:'待检查',done:'已手动处理',duplicate:'疑似已上传'
+ ready:'待手动发布',prepared:'上传完成',cover:'待选封面',review:'待核对',submitting:'正在提交',
+ submitted:'已提交',unconfirmed:'提交结果待确认',uncertain:'核对上传结果',blocked:'待检查',done:'已手动处理',duplicate:'疑似已上传'
 };
-const resendable=new Set(['ready','review','uncertain','done','duplicate']);
+const resendable=new Set(['ready','review','uncertain','cover','prepared','done','duplicate']);
+const toCheck=new Set(['uncertain','review','cover','prepared','unconfirmed']);
+const transferred=new Set(['checking','prepared','cover','ready','review','submitting','submitted','unconfirmed']);
 function ensure(v,msg){if(!v)throw Error(msg)}
 function phase(row){
  return row.bili?.phase||(row.uploaded?'uncertain':'');
+}
+function mayHaveSent(row){
+ return row.uploaded||transferred.has(phase(row))||['sending','uncertain','done'].includes(phase(row));
+}
+function sameFilePath(a,b){
+ const normalized=file=>path.win32.normalize(path.resolve(file)).toLowerCase();
+ return typeof a==='string'&&!!a&&typeof b==='string'&&!!b&&normalized(a)===normalized(b);
 }
 function fingerprint(r){
  if(r.dan||!r.key||!r.score||r.bp==null||r.bp==='')return '';
@@ -29,7 +57,7 @@ function fingerprint(r){
 function newExports(rows,before){
  return rows.filter(r=>r.out&&!before.has(r.id)&&!phase(r));
 }
-function fileFor(root,row){
+function checkedFile(root,row){
  const dir=fs.realpathSync(path.join(root,'clips'));
  let file;
  try{file=fs.realpathSync(row.out)}catch{throw Error('找不到成片，请检查 clips 目录')}
@@ -37,49 +65,74 @@ function fileFor(root,row){
  const stat=fs.statSync(file);
  ensure(stat.isFile()&&stat.size>0,'成片为空');
  ensure(row.mediaBytes==null||row.mediaBytes===stat.size,'成片大小发生变化，请核对文件');
- return file;
+ return {file,stat};
 }
+function fileFor(root,row){return checkedFile(root,row).file}
 class DeliveryQueue{
  constructor({state,root,save,log,meta,host,progress=()=>{},timing={},receipts=[]}){
   Object.assign(this,{state,root,save,log,meta,host,progress,timing});
   this.prior=new Set(receipts.map(r=>r.key).filter(Boolean));
   this.active=null;this.paused=false;this.auth='unknown';this.monitor=0;this.loginId='login';
-  this.windows=new Set();
+  this.windows=new Set();this.preflight=null;this.activeMessage='';
   let changed=false;
   for(const r of state.rows){
+   if(r.publish){
+    try{publishFields(r.publish)}catch{
+     r.publish=publishFields();
+     this.log('有一条投稿设置损坏，已关闭自动投稿并恢复安全默认值。');
+     changed=true;
+    }
+   }
    const old=r.bili?.phase;
-   if(!['sending','opening','checking'].includes(old))continue;
-   const next={opening:'queued',sending:'uncertain',checking:'review'}[old];
-   this.transition(r,next,old==='opening'?'上次未开始上传，点击继续队列':'上次操作中断，请核对原投稿页，助手不会自动重传',false);
+   if(!['sending','opening','checking','submitting','prepared'].includes(old))continue;
+   const next={opening:'queued',sending:'uncertain',checking:'review',submitting:'unconfirmed',prepared:'review'}[old];
+   if(old==='submitting')r.submissionAttempted=true;
+   this.transition(r,next,old==='opening'?'上次未开始上传，点击继续队列':
+    old==='submitting'?'上次提交中断，请在创作中心确认结果。不会自动重传或再次提交。':
+    '上次操作中断，请核对原投稿页，助手不会自动重传',false);
    changed=true;
   }
   if(changed)this.save();
  }
  get waiting(){return this.state.rows.filter(r=>r.out&&['queued','login','blocked'].includes(phase(r)))}
- get needsCheck(){return this.state.rows.filter(r=>r.out&&['uncertain','review'].includes(phase(r)))}
+ get needsCheck(){return this.state.rows.filter(r=>r.out&&toCheck.has(phase(r)))}
  get view(){
+  const check=this.needsCheck,uncertain=check.filter(r=>phase(r)==='uncertain').length;
+  const current=this.active&&this.state.rows.find(r=>r.id===this.active);
   return {auth:this.auth,active:this.active,paused:this.paused,waiting:this.waiting.length,
-    check:this.needsCheck.length,ready:this.state.rows.filter(r=>phase(r)==='ready').length};
+    activePhase:current?phase(current):'',activeMessage:this.activeMessage,
+    check:check.length,uncertain,review:check.length-uncertain,ready:this.state.rows.filter(r=>phase(r)==='ready').length,
+    unconfirmed:check.filter(r=>phase(r)==='unconfirmed').length,submitted:this.state.rows.filter(r=>phase(r)==='submitted').length};
  }
  transition(r,to,note='',persist=true){
+  const allowed=r.bili?.allowResend&&['queued','opening','login','blocked'].includes(to);
   r.bili={phase:to,updated:new Date().toISOString()};r.note=note;
-  if(['checking','ready','review'].includes(to))r.uploaded=true;
+  if(allowed)r.bili.allowResend=true;
+  if(transferred.has(to))r.uploaded=true;
   if(persist)this.save();
  }
  isDuplicate(r){
   const key=fingerprint(r);
-  return !!key&&!r.bili?.allowResend&&(this.prior.has(key)||this.state.rows.some(p=>p!==r&&fingerprint(p)===key&&
-   (p.uploaded||['sending','checking','uncertain','done'].includes(phase(p)))));
+  return !!key&&!r.bili?.allowResend&&(this.prior.has(key)||this.state.rows.some(p=>p!==r&&fingerprint(p)===key&&mayHaveSent(p)));
  }
  checkDuplicate(r){
-  if(!this.isDuplicate(r))return false;
-  this.transition(r,'duplicate','同谱面、灯色、EX SCORE 与 BP 已有上传记录。未再次上传。');
+  // Older interrupted records may lack EX SCORE or BP. Never let an alias of
+  // their exact output path through just because no score can be compared.
+  const prior=!r.bili?.allowResend&&this.state.rows.find(p=>p!==r&&mayHaveSent(p)&&sameFilePath(r.out,p.out));
+  if(!prior&&!this.isDuplicate(r))return false;
+  const reason=prior?(phase(prior)==='uncertain'?'此文件已有结果未知的上传记录':'此文件已有上传记录'):'同谱面、灯色、EX SCORE 与 BP 已有上传记录';
+  this.transition(r,'duplicate',reason+'。未再次上传。');
   this.log(this.meta(r).title+' · '+r.note);return true;
  }
  async login(){
   const id=this.loginId;
   await this.host('open',{id,title:'B 站扫码登录'});
   this.watch(id);
+ }
+ async groups(){
+  if(this.active||!this.windows.size&&this.auth!=='ready')return [];
+  const response=await this.host('groups',{});
+  return Array.isArray(response?.groups)?response.groups.filter(v=>typeof v==='string'&&v.trim()):[];
  }
  watch(id){
   this.loginId=id;
@@ -110,81 +163,239 @@ class DeliveryQueue{
   ++this.monitor;this.auth='unknown';this.loginId='login';this.windows.clear();
   this.log('已清除助手内的 B 站登录状态');
  }
- pause(){if(this.active){this.paused=true;this.log('本条完成后暂停，未开始的成片保留在队列中')}}
+ pause(){
+  if(!this.active)return;
+  this.paused=true;
+  if(this.preflight){
+   this.preflight.abort(Error('已暂停，尚未选择文件'));
+   this.log('已暂停，未开始的成片保留在队列中');
+  }else this.log('本条完成后暂停，未开始的成片保留在队列中');
+ }
  reset(r,confirm){
   ensure(confirm===true&&r?.out&&resendable.has(phase(r)),'请先核对原投稿结果，再确认允许重传');
+  ensure(!r.submissionAttempted,'本条已尝试提交，请在 B 站创作中心核对，避免重复投稿');
   ensure(!this.windows.has(r.id),'请先处理并关闭原投稿窗口');
   r.uploaded=false;r.note='已手动允许重传，点击上传才会发送';r.bili={phase:'',allowResend:true};this.save();
  }
  handled(r){
-  ensure(r?.out&&[...resendable,'blocked','queued','login'].includes(phase(r)),'当前条目无法标记');
+  ensure(r?.id!==this.active,'请先暂停正在处理的稿件');
+  ensure(r?.out&&[...resendable,'unconfirmed','blocked','queued','login'].includes(phase(r)),'当前条目无法标记');
   this.transition(r,'done','已手动处理，不会自动再次上传。此标记不表示已发布。');
  }
  closed(id){
   this.windows.delete(id);
+  if(id===this.active)this.preflight?.abort(Error('投稿窗口已关闭，尚未选择文件'));
   if(id===this.loginId){this.loginId='login';++this.monitor;if(this.auth!=='ready')this.auth='unknown'}
  }
  async focus(r){
   ensure(r?.out,'找不到成片');
-  try{await this.host('focus',{id:r.id})}
-  catch{this.windows.delete(r.id);throw Error('原投稿窗口已关闭，请在创作中心核对稿件或草稿，避免重传')}
+  // A renamed or removed card does not mean that the whole page was closed.
+  // Keep the retry interlock until the native close notification arrives.
+  ensure(this.windows.has(r.id),'原投稿页已关闭，请先在创作中心核对稿件，避免重传。');
+  return this.host('focus',{id:r.id});
  }
  result(r,missing){
   if(missing.length)this.transition(r,'review','已上传，请核对 '+missing.join('、')+'。后续队列已暂停。');
-  else this.transition(r,'ready','上传完成，已回读投稿信息。请在原窗口选封面并手动发布。');
+  else this.transition(r,'ready','上传完成，投稿信息已核对。请在原窗口确认封面并手动发布。');
   this.log(this.meta(r).title+' · '+r.note);
  }
- async verify(r){
-  ensure(r?.out&&['uncertain','review','ready'].includes(phase(r)),'当前条目无法复核');
+ action(r,m=this.meta(r)){
+  const filename=path.win32.basename(r.out);
+  return (op,extra={})=>this.host('page',{id:r.id,meta:m,op,filename,confirmedFile:true,...extra});
+ }
+ async cover(r,m){
+  try{
+   return await applyCover(this.action(r,m),m,()=>drawCover(r,this.state,this.save),this.timing);
+  }catch(e){
+   const review=/核对 |文件名|当前稿件|登录|窗口已关闭|表单|稿件列表|分 P/.test(e.message);
+   this.transition(r,review?'review':'cover',e.message+'。已保留稿件，请在原页检查，未自动提交。');
+   this.log(m.title+' · '+r.note);
+   return null;
+  }
+ }
+ async submit(rows,prepared){
+  const batch=prepared[0].row.publishBatch;
+  const mark=(next,note)=>{
+   for(const {row} of prepared){
+    row.submissionAttempted=['submitting','submitted','unconfirmed'].includes(next);
+    this.transition(row,next,note,false);
+   }
+   this.save();
+   this.log(prepared.length+' 条 · '+note);
+  };
+  if(this.paused||!batch||prepared.length!==rows.length||
+     !prepared.every(({row})=>row.publishBatch===batch&&phase(row)==='prepared')){
+   mark('review','本批已暂停或含其他稿件，请在原页检查。未自动提交。');return;
+  }
+  this.active=prepared.at(-1).row.id;
+  this.activeMessage='正在逐条核对 '+prepared.length+' 条稿件';
+  let attempted=false;
+  const unknown='提交结果待确认，请查看创作中心。不会自动重传或再次提交。';
+  try{
+   const entries=prepared.map(({row,meta,coverKey})=>({id:row.id,filename:path.win32.basename(row.out),meta,coverKey}));
+   const response=await submitBatch(entries,this.host,this.timing,()=>{
+    ensure(!this.paused,'已暂停');
+    ensure(prepared.every(({row})=>this.windows.has(row.id)&&phase(row)==='prepared'&&!row.submissionAttempted),
+     '投稿窗口或稿件状态发生变化');
+    this.activeMessage='正在提交 '+prepared.length+' 条稿件';
+    mark('submitting','正在向 B 站提交本批稿件。');
+    attempted=true;
+   });
+   if(response.held)mark('review',response.reason+'。请在原页检查。');
+   else if(response.confirmed)mark('submitted','B 站已确认提交成功，请到创作中心查看审核进度。');
+   else mark('unconfirmed',unknown);
+  }catch(e){
+   if(attempted)mark('unconfirmed',unknown);
+   else mark('review',e.message+'。未提交，请在原页检查。');
+  }finally{this.active=null;this.activeMessage=''}
+ }
+ async verify(r,{refill=false}={}){
+  ensure(r?.out&&['uncertain','review','cover','prepared','ready'].includes(phase(r)),'当前条目无法复核');
+  if(refill)ensure(this.windows.has(r.id)&&!r.cleared&&phase(r)!=='ready','仅能补填仍在原窗口中的待检查稿件');
   await this.focus(r);
   const meta=this.meta(r);
-  const missing=await fillAndVerify(op=>this.host('page',{id:r.id,meta,op}),meta,{write:false,...this.timing});
+  const filename=path.win32.basename(r.out);
+  let confirmedFile=phase(r)!=='uncertain';
+  // Reuse this clip's existing window. This path must never open a page,
+  // select another file, or mark a transfer complete on percentage alone.
+  const action=(op,extra={})=>this.host('page',{id:r.id,meta,op,filename,confirmedFile,...extra});
+  if(refill){
+   const current=await action('read');
+   ensure(current.phase==='uploaded'&&current.form,'请先确认原页面已显示本条上传完成和投稿表单');
+   ensure(current.confirmedName,'未能在原投稿页确认本条文件名或标题，已停止补填');
+   confirmedFile=true;
+  }
+  const missing=await fillAndVerify(action,meta,{...this.timing,write:refill,refill});
+  if(!missing.length&&meta.autoPublish){
+   const current=await action('read');
+   if(!current.cover?.preview||current.cover.open||current.cover.busy){
+    if(!refill){
+     this.transition(r,'cover','未确认封面。请在原窗口选封面并手动发布。');return;
+    }
+    if(!await this.cover(r,meta))return;
+   }
+  }
   this.result(r,missing);
  }
- async dispatch(rows,{resume=false}={}){
+ canContinueSingle(target,checks=this.needsCheck){
+  const manualOnly=r=>r.publishBatch&&r.publish?.autoPublish===false&&!r.submissionAttempted&&
+   !r.bili?.allowResend&&!this.windows.has(r.id);
+  return !!(target&&phase(target)==='queued'&&!target.uploaded&&manualOnly(target)&&checks.length&&
+   checks.every(r=>phase(r)==='review'&&r.uploaded===true&&manualOnly(r)));
+ }
+ async dispatch(rows,{resume=false,single=false,selected=false,automatic=false,skipUncertain=false,waitForLogin=false,publish}={}){
   ensure(!this.active,'上传队列正在运行');
-  ensure(rows.every(r=>r?.out&&this.state.rows.includes(r)),'找不到本次导出的成片');
-  ensure(rows.every(r=>resume?this.waiting.includes(r):!phase(r)),'这条已有上传记录，请先核对');
+  ensure(rows.every(r=>r?.id&&r.out&&!r.cleared&&this.state.rows.includes(r)),'找不到本次导出的成片');
+  const ids=new Set(rows.map(r=>r.id));
+  ensure(ids.size===rows.length,'选中的成片有重复，请重新选择');
+  ensure(this.state.rows.filter(r=>ids.has(r.id)).length===rows.length,'存在重复的记录编号，已停止本次上传');
+  if(selected){
+   ensure(!resume&&!automatic&&rows.length,'请从成片列表选择待上传的视频');
+   ensure(!this.view.review,'请先核对已上传稿件的表单');
+   ensure(rows.every(r=>!r.uploaded&&!r.bili?.allowResend&&(!phase(r)||this.waiting.includes(r))),'选中项的状态已变化，请核对后重新选择');
+  }else ensure(rows.every(r=>resume?this.waiting.includes(r):!phase(r)),'这条已有上传记录，请先核对');
   if(!rows.length){this.log('没有需要上传的成片');return}
+  // Only the explicit single-clip command can continue past a closed
+  // manual draft. Keep that draft on review and do not resume the batch.
+  // Decide from the original phases, before marking anything queued.
+  const checks=this.needsCheck;
+  const independent=single===true&&resume&&!automatic&&!selected&&skipUncertain&&rows.length===1&&
+   this.canContinueSingle(rows[0],checks);
+  if(single&&checks.some(r=>phase(r)!=='uncertain')&&!independent){
+   this.log('请先在原投稿页核对待处理稿件。其它成片仍在排队。');return;
+  }
+  // Freeze the settings here, not when the last MP4 finishes uploading.
+  // Resuming a legacy row must never inherit permission from today's UI.
+  const snapshot=publishFields(publish),batch=randomUUID(),prepared=[];
   this.paused=false;
-  const allowed=new Set(rows.filter(r=>r.bili?.allowResend).map(r=>r.id));
   for(const r of rows){
    if(!resume&&this.checkDuplicate(r))continue;
+   if(!phase(r)&&!r.bili?.allowResend){
+    r.publish=publishFields(snapshot);r.publishBatch=batch;
+   }else if(!r.publishBatch||!r.publish){
+    r.publish=publishFields();r.publishBatch=batch;
+   }
    this.transition(r,'queued','等待上传',false);
-   if(allowed.has(r.id))r.bili.allowResend=true;
   }
   this.save();
-  if(this.needsCheck.length){this.log('上次有待核对的稿件，请处理后继续队列');return}
-  for(const r of rows){
+  // An interrupted selection protects that specific clip and any matching
+  // score. A form mismatch can affect every upload and still pauses the queue.
+  const pending=this.needsCheck;
+  if(!independent&&(pending.some(r=>phase(r)!=='uncertain')||pending.length&&!automatic&&!skipUncertain)){
+   this.log('上次有待核对的稿件，请处理后继续队列');return;
+  }
+  for(const [index,r] of rows.entries()){
    if(this.paused||phase(r)!=='queued')continue;
    if(this.checkDuplicate(r))continue;
-   const m=this.meta(r);
-   this.active=r.id;
-   this.progress('打开投稿页 · '+m.title);
+   const m=this.meta(r),allowed=r.bili?.allowResend;
+   const controller=new AbortController(),{signal}=controller;
+   const report=(message,percent=0)=>{
+    this.activeMessage=(rows.length>1?(index+1)+' / '+rows.length+' · ':'')+message;
+    this.progress(this.activeMessage,{index,total:rows.length,percent});
+   };
+   this.active=r.id;this.preflight=controller;
+   this.loginId='login';++this.monitor;
+   if(this.auth!=='ready')this.auth='unknown';
    try{
-    const file=fileFor(this.root,r);
+    const {file,stat:original}=checkedFile(this.root,r);
     this.transition(r,'opening');
-    const send=(cmd,args)=>this.host(cmd,args).then(v=>{if(cmd==='open')this.windows.add(r.id);return v});
+    report('打开投稿页 · '+m.title);
+    const send=async(cmd,args)=>{
+     const v=await this.host(cmd,args);
+     if(cmd==='open'&&!signal.aborted)this.windows.add(r.id);
+     return v;
+    };
     const res=await deliver(send,r,m,file,next=>{
-     this.auth='ready';
-     this.loginId='login';
+     if(next==='login'){
+      this.auth='login';this.loginId=r.id;
+     }else{
+      this.preflight=null;this.auth='ready';this.loginId='login';
+      if(next==='sending'){
+       // A scan may take several minutes. The person can move or replace a
+       // clip during that time, so verify it again before the native call.
+       const {file:current,stat}=checkedFile(this.root,r);
+       ensure(current===file&&stat.dev===original.dev&&stat.ino===original.ino&&
+        stat.size===original.size&&stat.mtimeMs===original.mtimeMs,'等待期间成片发生变化，请核对文件');
+      }
+     }
      ++this.monitor;
-     this.transition(r,next);
-     this.progress(labels[next]+' · '+m.title);
-    },pct=>this.progress('上传 '+pct+'% · '+m.title),this.timing);
+     this.transition(r,next,next==='login'?'待扫码，尚未选择文件。':'');
+     report((next==='login'?'等待扫码，登录后自动继续':labels[next])+' · '+m.title,next==='checking'?100:0);
+    },pct=>report((pct===100?'已到 100%，等待 B 站确认':'上传 '+pct+'%')+' · '+m.title,pct),this.timing,
+     {signal,waitForLogin:automatic||resume||waitForLogin});
     if(res.login){
      this.transition(r,'login','尚未选择文件。在 B 站扫码登录后点击继续队列。');
      this.watch(r.id);this.log(m.title+' · '+r.note);break;
     }
-    this.result(r,res.missing);
+    if(res.unselected){
+     this.auth='unknown';
+     this.transition(r,'blocked',res.reason+'。未选择文件，请检查后继续。',false);
+     if(allowed)r.bili.allowResend=true;
+     this.save();this.log(m.title+' · '+r.note);break;
+    }
+    if(m.autoPublish&&!res.missing.length){
+     report('上传完成，正在选择封面 · '+m.title,100);
+     const coverKey=await this.cover(r,m);
+     if(!coverKey)break;
+     this.transition(r,'prepared','封面和投稿信息已核对，等待本批其他稿件。');
+     prepared.push({row:r,meta:m,coverKey});
+    }else this.result(r,res.missing);
     if(res.missing.length)break;
    }catch(e){
     const p=phase(r);
-    const next=p==='checking'?'review':p==='sending'?'uncertain':'blocked';
-    this.transition(r,next,e.message+'。'+(next==='blocked'?'未发送文件，请检查后继续。':'请核对原投稿页，不会自动重传。'));
+    if(this.loginId===r.id){this.loginId='login';++this.monitor;this.auth='unknown'}
+    if(signal.aborted){
+     this.transition(r,this.paused?'queued':'blocked',signal.reason.message+'。点击继续后再上传。');
+     this.log(m.title+' · '+r.note);break;
+    }
+    const next=transferred.has(p)?'review':p==='sending'?'uncertain':'blocked';
+    const hint=next==='blocked'?'未发送文件，请检查后继续。':'请核对原投稿页，不会自动重传。';
+    const more=next==='uncertain'&&this.waiting.length?'本批已暂停，可继续其他排队成片。':'';
+    this.transition(r,next,e.message+'。'+hint+more);
     this.log(m.title+' · '+r.note);break;
-   }finally{this.active=null}
+   }finally{this.active=null;this.preflight=null;this.activeMessage=''}
   }
+  if(prepared.length)await this.submit(rows,prepared);
  }
 }
-module.exports={meta,DeliveryQueue,phase,labels,newExports,fingerprint,fileFor};
+module.exports={meta,DeliveryQueue,phase,labels,newExports,fingerprint,fileFor,legacyPosting,postingFields,publishFields};

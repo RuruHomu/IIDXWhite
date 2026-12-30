@@ -5,16 +5,17 @@ const {confirmed}=require('../../bili-form.cjs');
 const root=fs.mkdtempSync(path.join(require('node:os').tmpdir(),'iidx-test-'));
 fs.mkdirSync(path.join(root,'clips'));
 const sample={...require('./sample.cjs'),f:path.join(root,'input.mp4'),out:path.join(root,'clips','mock.mp4')};
-for(const f of [sample.f,sample.out])fs.writeFileSync(f,'Mock media for queue tests.');
+const second=path.join(root,'clips','mock-second.mp4');
+for(const f of [sample.f,sample.out,second])fs.writeFileSync(f,'Mock media for queue tests.');
 test.after(()=>{
- for(const f of [sample.f,sample.out])fs.unlinkSync(f);
+ for(const f of [sample.f,sample.out,second])fs.unlinkSync(f);
  fs.rmdirSync(path.join(root,'clips'));fs.rmdirSync(root);
 });
 const delivery=[{key:'demo-song-SPL|1|1234|23'}];
-const success={phase:'uploaded',form:true,flags:{title:true,category:true,desc:true,tags:true,group:true,quiet:true},missing:[]};
+const success={phase:'uploaded',form:true,flags:{title:true,category:true,desc:true,tags:true,declaration:true,group:true,quiet:true},missing:[]};
 function rig({host,receipts=[],rows}={}){
  const sent=[],events=[],saves=[];
- rows??=[{...sample,id:'1'},{...sample,id:'2',score:'2101'}];
+ rows??=[{...sample,id:'1'},{...sample,id:'2',score:'2101',out:second}];
  let chosen=false;
  const mock=async(cmd,data)=>{
   sent.push([cmd,data.id]);
@@ -29,14 +30,16 @@ function rig({host,receipts=[],rows}={}){
   meta,host:mock,timing:{pollMs:1,stepMs:15,maxMs:50,formMs:15,settle:0},receipts});
  return {q,sent,events,saves,rows};
 }
-test('sample metadata and exact grade mapping',()=>{
+test('sample metadata leaves collection off until explicitly selected',()=>{
  const m=meta(sample);
- assert.equal(m.group,'IIDX-11');assert.equal(m.category,'游戏');
+ assert.equal(m.group,'');assert.equal(m.category,'游戏');assert.equal(m.quiet,false);
+ assert.equal(m.declaration,'内容无需标注');assert.equal(m.autoPublish,false);
  assert.equal(m.title,"【IIDX34】Demo's Mix SPL HC");
- assert.equal(m.desc,["曲名：Demo's Mix","难度：SPL ★11","通关：HARD CLEAR","DJ LEVEL：A",
+ assert.equal(m.desc,["曲名：Demo's Mix","难度：SPL 11 级","通关：HARD CLEAR","DJ LEVEL：A",
   "EX SCORE：1234","BP：23","设备：凤凰台","手法：1P 手首皿","日期：2025-01-01"].join('\n'));
  assert.deepEqual(m.tags,['IIDX','BEMANI','音游','beatmania','手元']);
- assert.equal(meta({...sample,level:12,lamp:2,chart:'SPH'}).group,'IIDX-12');
+ assert.equal(meta({...sample,level:12,lamp:2,chart:'SPH'}).group,'');
+ assert.equal(meta({...sample,level:12,lamp:2,chart:'SPH'},{join:true,group:'IIDX-12'}).group,'IIDX-12');
  assert.equal(meta({...sample,level:9,lamp:3}).group,'');
  assert.match(meta({...sample,level:9,lamp:3,bp:0}).desc,/BP：0/);
  assert.equal(meta({...sample,dan:'SP 十段'}).group,'');
@@ -111,7 +114,7 @@ test('a previous receipt prevents duplicate reanalysis without changing lamps',a
 test('an inconsistent group or unverified quiet checkbox stops the rest of the queue',async()=>{
  const {q,rows}=rig({host:(cmd,data,chosen)=>cmd==='page'&&chosen?
   {...success,flags:{...success.flags,group:false,quiet:false}}:null});
- await q.dispatch(rows);assert.deepEqual(rows.map(phase),['review','queued']);
+ await q.dispatch(rows,{publish:{join:true,group:'IIDX-11',quiet:true}});assert.deepEqual(rows.map(phase),['review','queued']);
  assert.match(rows[0].note,/IIDX-11/);assert.match(rows[0].note,/此稿件不生成更新推送/);
  assert.equal(rows[0].uploaded,true);
 });
@@ -127,4 +130,19 @@ test('explicit server failure or a closed tab leaves no confirmed flag',async()=
   await q.dispatch(rows);assert.equal(phase(rows[0]),'uncertain');
   assert.ok(!rows[0].uploaded);assert.equal(phase(rows[1]),'queued');
  }
+});
+
+test('U9 a stalled login times out to unverified, reopening never selects a file',async t=>{
+ let now=Date.now(),stall=true;
+ t.mock.method(Date,'now',()=>now);
+ const {q,sent,events}=rig({host:cmd=>{
+  if(cmd==='page'&&stall){now+=61000;return {phase:'loading'}}
+ }});
+ await q.login();await new Promise(resolve=>setImmediate(resolve));
+ assert.equal(q.view.auth,'unknown');
+ assert.ok(events.some(line=>line.includes('未确认投稿入口')));
+ stall=false;
+ await q.login();await new Promise(resolve=>setImmediate(resolve));
+ assert.equal(q.view.auth,'ready');
+ assert.deepEqual(sent.map(x=>x[0]),['open','page','open','page']);
 });

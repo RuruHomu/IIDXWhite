@@ -1,46 +1,12 @@
 
 const {refine,checkOutput,frameAt,CUT_VERSION}=require('./boundaries.cjs');
-const {nextOutput,encodePlan}=require('./export.cjs');
+const {nextOutput,encodePlan,selectEncoder}=require('./export.cjs');
 
-const norm=s=>String(s||'').normalize('NFKC').toLowerCase().replace(/[\s\p{P}\p{S}]/gu,'');
 const charts=['SPB','SPN','SPH','SPA','SPL','DPN','DPH','DPA','DPL'];
-function build(songs,sp,dp){
- const by=new Map(songs.map(s=>[s.id,s])), dict=new Map();
- for(const [prefix,list] of [['SP',sp],['DP',dp]])for(const c of list){
-  if(!c.versions.some(v=>String(v)==='34')) continue;
-  const s=by.get(c.songID),chart=prefix+({BEGINNER:'B',NORMAL:'N',HYPER:'H',ANOTHER:'A',LEGGENDARIA:'L'})[c.difficulty];
-  if(!s||!charts.includes(chart)||!c.levelNum)continue;
-  const key=s.id+'-'+chart;
-  if(!dict.has(key)||c.isPrimary)dict.set(key,{key,title:s.title,artist:s.artist,genre:s.data.genre,version:s.data.displayVersion,chart,level:c.levelNum,notes:c.data.notecount,gameID:c.data.inGameID,alias:[...s.altTitles,...s.searchTerms]});
- }
- return [...dict.values()];
-}
-function decide(r,h){
- if(r.dan)return r.pass===true?'保留':'未合格';
- if(![1,2,3].includes(r.lamp))return r.lamp===0?'未白':'核对灯色';
- if(!r.key||!charts.includes(r.chart)||!(r.level>=1&&r.level<=12))return '核对谱面';
- if(r.lamp<3&&![11,12].includes(r.level))return '等级不符';
- let old=Math.max(h[r.key]??-1,r.prev??-1);
- if(old>=r.lamp)return '没有升灯';
- if(old<0)return '确认旧灯';
- return '保留';
-}
-function distance(a,b){
- let d=Array.from({length:b.length+1},(_,i)=>i);
- for(let i=1;i<=a.length;i++){
-  let t=[i];for(let j=1;j<=b.length;j++)t.push(Math.min(t[j-1]+1,d[j]+1,d[j-1]+(a[i-1]!==b[j-1]?1:0)));
-  d=t;
- }return d[b.length];
-}
-function matchTitle(raw,chart,db){
- let a=norm(raw);if(!a||!chart)return {};
- let best=Infinity,next=Infinity,song;
- for(let s of db)if(s.chart===chart){
-  let b=norm(s.title),n=distance(a,b)/Math.max(a.length,b.length);
-  if(n<best){next=best;best=n;song=s}else next=Math.min(next,n);
- }
- return best<=.38?{song,exact:best===0&&next>0&&a.length>=2}:{};
-}
+const catalog=require('./catalog.cjs');
+const players=require('./player.cjs');
+const {publishFields}=require('./bili-settings.cjs');
+const {decide}=players;
 function tracker(emit){
  let run=null,course=null,result=null,last=-99;
  function flush(){
@@ -62,7 +28,8 @@ function tracker(emit){
   if(course&&t-course.last>100)course=null;
   if(state==='game'||state==='stage'){
    if(state==='game')course=null;
-   if(!run||t-run.last>8||run.kind!==state)run={start:t,kind:state,n:0,last:t};
+   // A quick retry can leave only 3.5 s between plays. Never join their footage.
+   if(!run||t-run.last>(state==='game'?2.5:8)||run.kind!==state)run={start:t,kind:state,n:0,last:t};
    run.last=t;run.n++;
    if(state==='stage'){
     if(!course)course={start:t,last:t,count:1};
@@ -90,7 +57,7 @@ function tracker(emit){
 const fs=require('node:fs'),path=require('node:path'),cp=require('node:child_process'),http=require('node:http'),crypto=require('node:crypto');
 const {PNG}=require('pngjs'),ff=path.join(__dirname,'ffmpeg.exe'),probe=require('@ffprobe-installer/ffprobe').path;
 const desktop=process.env.IIDX_DESKTOP==='1'?require('./desktop.cjs'):null;
-const {meta,DeliveryQueue,phase,labels,newExports}=require('./bili.cjs');
+const {meta,DeliveryQueue,phase,labels,newExports,legacyPosting,postingFields}=require('./bili.cjs');
 const testMode=process.env.IIDX_TEST;
 const obsTest=testMode==='obs';
 const testCase=obsTest?process.env.IIDX_OBS_CASE||'':'';
@@ -99,39 +66,97 @@ const root=testMode?path.join(__dirname,'test',['check','v2','v3','obs'].include
 const noUpload=!!testMode||process.env.IIDX_NO_UPLOAD==='1';
 const obsPort=obsTest?44656:4455;
 fs.mkdirSync(path.join(root,'clips'),{recursive:true});process.chdir(root);
-const read=(f,d)=>fs.existsSync(f)?JSON.parse(fs.readFileSync(f,'utf8')):d;
+const {loadPractice,openFolder,clearResults,clearable,Batch}=require('./work.cjs');
+const read=(f,d)=>{
+ if(!fs.existsSync(f))return d;
+ const data=fs.readFileSync(f,'utf8').replace(/^\uFEFF/,'').trim();
+ return data?JSON.parse(data):d;
+};
 function save(f,x){fs.writeFileSync(f+'.tmp',JSON.stringify(x));fs.renameSync(f+'.tmp',f)}
-if(fs.existsSync('practice.json'))fs.copyFileSync('practice.json','practice.previous.json');
 if(desktop&&!fs.existsSync('areas.json'))fs.copyFileSync(path.join(__dirname,'areas.json'),'areas.json',fs.constants.COPYFILE_EXCL);
-const state=read('practice.json',{history:{},rows:[],done:{},pending:[]}),cfg=read('areas.json',{}),persist=()=>save('practice.json',state);
-let db=read(desktop&&fs.existsSync('songs.json')?'songs.json':path.join(__dirname,'songs.json'),[]),busy='',logs=[],ocr,scanChild,stop=false,browser;
+const {state,recovered}=loadPractice(root);
+players.initialize(state);
+let playerWarning='';
+try{state.player=players.settings(state.player)}
+catch(e){state.player=players.settings();playerWarning='玩家筛选设置损坏，已恢复默认值。请在设置里检查。'}
+state.posting??=postingFields(state.rows.some(r=>r.out)?legacyPosting:{});
+try{state.publish=publishFields(state.publish)}
+catch{state.publish=publishFields();playerWarning+='投稿设置异常，已关闭自动投稿。请检查投稿设置。'}
+const defaultAreas=()=>read(path.join(__dirname,'areas.json'),{});
+const cfgPath=desktop||testMode?'areas.json':'areas.user.json';
+const cfg=read(cfgPath,defaultAreas()),persist=()=>save('practice.json',state);
+let progress=null,notice=recovered?{type:'info',message:'已从备份恢复练习记录。原文件已保留。'}:null;
+if(recovered)persist();
+if(playerWarning)notice={type:'error',message:playerWarning};
+function saveSection(name,value){
+ const before=state[name];state[name]=value;
+ try{persist()}catch(e){state[name]=before;throw e}
+ return value;
+}
+const freezeOptions=()=>({player:players.settings(state.player),posting:{...state.posting},
+ publish:state.publish?structuredClone(state.publish):undefined});
+
+// A personal list can predate the bundled INF update. Merge on load without
+// overwriting it or leaking private imports into the development seed.
+const catalogFile=desktop||testMode?'songs.json':'songs.user.json';
+const seed=read(path.join(__dirname,'songs.json'),[]);
+let db=seed,catalogLocked=false,catalogRevision=0,catalogResult=null,catalogRequest;
+if(fs.existsSync(catalogFile)&&path.resolve(catalogFile)!==path.join(__dirname,'songs.json')){
+ try{
+  const saved=read(catalogFile,null);
+  db=catalog.merge(saved,seed).rows;
+ }catch(e){
+  catalogLocked=true;
+  notice={type:'error',message:'个人曲库读入失败，暂用内置曲库。请在数据目录检查 '+catalogFile+'，原文件已保留。'};
+ }
+}
+let catalogInfo=catalog.stats(db);
+let busy='',logs=[],ocr,scanChild,stop=false,browser;
 const log=m=>{logs.push(new Date().toLocaleTimeString()+'  '+m);if(logs.length>60)logs.shift();console.log(m)};
 const assert=(b,m)=>{if(!b)throw Error(m)};
 const fmt=d=>[d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-');
 const hash=s=>crypto.createHash('sha256').update(s).digest('hex').slice(0,20);
 const uid=()=>crypto.randomUUID();
-async function update(){
- let out=[];
- for(let name of ['songs-iidx','charts-iidx-sp','charts-iidx-dp']){
-  let file=name+'.json';log('读取 '+file);
-  if(fs.existsSync(file)){out.push(read(file));continue}
-  let res=await fetch('https://raw.githubusercontent.com/zkldi/Tachi/main/db/seeds/'+file,{signal:AbortSignal.timeout(90000)});
-  assert(res.ok,'曲库请求失败 '+res.status);out.push(await res.json());
- }
- let next=build(...out);
- for(let prefix of ['SP','DP'])assert(next.filter(s=>s.chart.startsWith(prefix)).length>3000,'34 代数据不全，保留原库');
- save('songs.json',next);db=next;log('曲库已更新，共 '+new Set(db.map(d=>d.key.split('-')[0])).size+' 首，'+db.length+' 张谱面');
+function writableCatalog(){
+ assert(!catalogLocked,'个人曲库异常，已保护原文件。请检查数据目录里的 '+catalogFile+' 后重启。');
 }
-const types=['game','result','stage','pass','lamp0','lamp1','lamp2','lamp3','old0','old1','old2','old3',...charts,'title','dj','score','bp','rank'];
-const field=k=>['title','dj','score','bp','rank'].includes(k);
+function commitCatalog(result){
+ writableCatalog();
+ const {rows,stats,added,updated,conflicts,duplicates,sources}=result;
+ save(catalogFile,rows);
+ db=rows;catalogInfo=stats;catalogRevision++;
+ catalogResult={added,updated,conflicts,duplicates,sources};
+ return catalogResult;
+}
+async function update(){
+ writableCatalog();
+ catalogResult=null;
+ const request=catalogRequest=new AbortController();
+ try{
+  const result=await catalog.update(db,{log,signal:request.signal});
+  active();request.signal.throwIfAborted();
+  const {added,updated,sources}=commitCatalog(result);
+  const message='曲库已同步 · '+sources.filter(s=>s.ok).length+'/'+sources.length+' 个来源可用 · 新增 '+added+' 张，补充 '+updated+' 张';
+  notice={type:'info',message};log(message);
+ }catch(e){
+  if(e.sources)catalogResult={sources:e.sources,error:true};
+  throw e;
+ }finally{catalogRequest=null}
+}
+const types=['game','result','stage','pass','lamp0','lamp1','lamp2','lamp3','old0','old1','old2','old3',...charts,'title','artist','notes','dj','score','bp','rank'];
+const field=k=>['title','artist','notes','dj','score','bp','rank'].includes(k);
 function media(f){
  f=String(f||'').trim().replace(/^"|"$/g,'');
- assert(/^[a-z]:[\\/]/i.test(f)&&/\.(mp4|mkv|mov|flv|ts|m4v|webm)$/i.test(f)&&fs.statSync(f).isFile(),'请填写本机录像完整路径');return f;
+ assert(/^[a-z]:[\\/]/i.test(f)&&/\.(mp4|mkv|mov|flv|ts|m4v|webm)$/i.test(f),'请选择本机上的录像文件');
+ assert(fs.existsSync(f)&&fs.statSync(f).isFile(),'找不到录像，请检查文件名或移动硬盘是否已连接');
+ return f;
 }
 const run=(exe,args)=>new Promise((resolve,reject)=>cp.execFile(exe,args,{encoding:'buffer',maxBuffer:48*1024*1024,windowsHide:true},(err,res,stderr)=>err?reject(Error((stderr?.toString()||err.message).slice(-450))):resolve(res)));
 async function info(f){
- let dur=Number((await run(probe,['-v','error','-show_entries','format=duration','-of','csv=p=0',f])).toString().trim());
- assert(dur>0,'无法读取时长');return dur;
+ let dur;
+ try{dur=Number((await run(probe,['-v','error','-show_entries','format=duration','-of','csv=p=0',f])).toString().trim())}
+ catch{throw Error('无法读取录像，请确认文件能播放且已完成录制')}
+ assert(Number.isFinite(dur)&&dur>0,'无法读取时长，请确认文件已完成录制');return dur;
 }
 async function frame(f,t,width=1920,tail=false){
  assert(Number.isFinite(+t)&&t>=0,'时间无效');
@@ -166,20 +191,26 @@ function pick(g,W,H,keys,min=.85,margin=.035){
 }
 async function mark({f,t,a,k}){
  assert(types.includes(k),'未知区域');
- if(!a){delete cfg[k];save('areas.json',cfg);return}
+ if(!a){delete cfg[k];save(cfgPath,cfg);return}
  assert(a.length===4&&a.every(x=>Number.isFinite(x)&&x>=0&&x<=1)&&a[2]>.009&&a[3]>.009&&a[0]+a[2]<=1.001&&a[1]+a[3]<=1.001,'选区太小');
  let W=['game','result','pass','stage'].includes(k)?640:1920,H=W*9/16;
  let sample=field(k)?[]:values(gray(PNG.sync.read(await frame(media(f),t,W))),W,H,a);
- assert(field(k)||similarity(sample,sample)>.99,'请框有明显图案的区域');cfg[k]={a,sample};save('areas.json',cfg);
+ assert(field(k)||similarity(sample,sample)>.99,'请框有明显图案的区域');cfg[k]={a,sample};save(cfgPath,cfg);
 }
-async function ocrWorker(){
+let japanese;
+async function closeOCR(){
+ const list=[ocr,japanese].filter(Boolean);
+ ocr=japanese=null;
+ await Promise.all(list.map(w=>w.terminate().catch(()=>{})));
+}
+async function ocrWorker(languages='jpn+eng'){
  const langPath=path.join(root,'ocr');
  fs.mkdirSync(langPath,{recursive:true});
  for(let lang of ['jpn','eng']){
   const file=lang+'.traineddata.gz';
   fs.copyFileSync(path.join(__dirname,'node_modules/@tesseract.js-data',lang,'4.0.0_best_int',file),path.join(langPath,file));
  }
- return require('tesseract.js').createWorker('jpn+eng',1,{langPath,cacheMethod:'none'});
+ return require('tesseract.js').createWorker(languages,1,{langPath,cacheMethod:'none'});
 }
 async function recognize(im,k,numbers=false){
  if(!cfg[k])return '';
@@ -196,119 +227,235 @@ async function recognize(im,k,numbers=false){
 }
 
 
-function status(r){
- if(r.out)return noUpload?'已导出':labels[phase(r)]||'待上传';
+function reason(r){
+ if(r.out)return '';
+ if(r.error)return r.error;
  if(r.skip)return '已忽略';
- let x=decide(r,state.history);
- if(!r.ok&&r.start===0)return '核对起止';
- if(['等级不符','没有升灯','未白'].includes(x))return x;
- if(!r.ok)return '核对起止';
- if(!r.sure)return '核对识别';
- return x;
+ const result=r.decision??players.judge(r,state,r.player||state.player);
+ if(result.reason)return result.reason;
+ if(!r.sure)return '曲名或谱面未能确定';
+ if(!r.ok)return r.edit?.warning||'片头或结算不完整';
+ return '';
 }
-async function inspect(f,d,hit,day){
- let {at,start,end,pass,ok}=hit;
- let pic=await frame(f,at),im=PNG.sync.read(pic),g=gray(im),choose=keys=>pick(g,1920,1080,keys,.87,.045)[0];
- let row={id:uid(),f,date:day,d,at,start:+start.toFixed(2),end:+Math.min(end+.24,d).toFixed(2),ok,pass,sure:false,prev:-1,lamp:-1};
- let found;
- if(!pass&&cfg.layout34){
-  found=require('./vision.cjs').identify(im,db,values,similarity,gray);
-  // A known chart can later earn a different lamp. Check the user's own EX/FC
-  // and previous-lamp samples even when the title already has a strong match.
-  if(found){
-   for(const [key,prefix] of [['lamp','lamp'],['prev','old']]){
-    const [sample]=pick(g,1920,1080,[0,1,2,3].map(i=>prefix+i),.92,.06);
-    if(!sample)continue;
-    const value=Number(sample.slice(-1));
-    if(found[key]>=0&&found[key]!==value)found.conflict=true;
-    else found[key]=value;
-   }
-   if(found.key)return Object.assign(row,found,{sure:found.lamp>=0&&!found.conflict});
-  }
- }
- if(pass){
-  row.dan=(await recognize(im,'rank'))||'段位认定';row.sure=true;
+function status(r){
+ if(r.out)return noUpload?'已导出':labels[phase(r)]||'已导出';
+ return reason(r)||'保留';
+}
+const recognize34=require('./recognition.cjs');
+const defaults=defaultAreas();
+const isPersonal=k=>cfg[k]&&JSON.stringify(cfg[k])!==JSON.stringify(defaults[k]);
+const {inspect,scene,readResult,extractResult}=require('./result-reader.cjs').createReader({
+ cfg,getDb:()=>db,gray,values,rect,similarity,pick,isPersonal,frame,active,uid,recognize,
+ getOCR:async(jp=false)=>jp?(japanese??=await ocrWorker('jpn')):(ocr??=await ocrWorker())
+});
+const sessions=require('./sessions.cjs'),course=require('./course.cjs'),multi=require('./generations.cjs');
+const ANALYSIS_VERSION='22-34-results-1';
+function active(){assert(!stop,'任务已停止，已导出的成片和原录像均已保留')}
+function setStage(stage,fraction,text){
+ busy=text;
+ progress?.result(stage,fraction,text);
+}
+async function scan(f,date,waitedForGame=0,options=freezeOptions()){
+ f=media(f);
+ const {player}=options,d=await info(f),st=fs.statSync(f);
+ const source=players.sourceId(f,st),layout=players.layout(player);
+ const key=hash([source,layout,player.capture||'auto',JSON.stringify(cfg),CUT_VERSION,ANALYSIS_VERSION,multi.VERSION,course.VERSION].join('|'));
+ // Custom score markers are independent from the built-in multi-edition
+ // and CLASS detectors. Missing markers must not block a whole recording.
+ const readScores=player.capture!=='all'&&!!cfg.result&&!!cfg.game;
+ if(!readScores&&player.capture!=='all')log('34 代成绩标注不全，可在高级设置中恢复默认标注。完整单曲和段位仍会分析。');
+ active();
+ let hits=[];
+ const cached=state.done[key];
+ if(Array.isArray(cached?.hits)&&cached.version===ANALYSIS_VERSION){
+  hits=cached.hits;log('复用该录像的结算时间，逐项检查是否已有成片');
+  progress?.scan(d,d,hits.length);
  }else{
-  let l=choose(['lamp0','lamp1','lamp2','lamp3']),p=choose(['old0','old1','old2','old3']);
-  row.lamp=l?+l.slice(-1):-1;row.prev=p?+p.slice(-1):-1;
-  row.chart=choose(charts);row.title=await recognize(im,'title');
-  if(found){
-   for(let k of ['lamp','prev'])if(found[k]>=0)row[k]=found[k];
-   if(found.chart)row.chart=found.chart;
-   row.notes=found.notes;
-  }
-  const candidates=found?.notes?db.filter(s=>s.notes===found.notes):db;
-  let {song,exact}=matchTitle(row.title,row.chart,candidates);
-  if(!song&&found?.notes){song=matchTitle(row.title,row.chart,db).song;exact=false}
-  if(process.env.IIDX_DEBUG)console.log('OCR',row.title,row.chart,row.notes,song?.title,exact);
-  if(song)Object.assign(row,{title:song.title,key:song.key,chart:song.chart,level:song.level});
-  row.sure=!!(exact&&found?.notes&&song?.notes===found.notes&&found.lamp>=0&&found.chart===song.chart)||!!(exact&&l&&cfg.lamp1&&cfg.lamp2&&cfg.lamp3&&charts.filter(c=>cfg[c]).length>=2);
-  if(found?.conflict)row.sure=false;
-  for(let k of ['dj','score','bp'])row[k]=found?.[k]||await recognize(im,k,k!=='dj');
-  if(!row.title)row.title='待确认';
- }
- return row;
-}
-async function scan(f,date,waitedForGame=0){
- f=media(f);let d=await info(f),st=fs.statSync(f),key=hash([f,st.size,st.mtimeMs,JSON.stringify(cfg),CUT_VERSION].join('|'));
- assert((cfg.result&&cfg.game)||(cfg.pass&&cfg.stage),'先标注游戏和结算区域，或段位游戏和合格区域');
- assert(!state.done[key],'此录像已扫描，标注改变后可重扫');
- let hits=[],tick=tracker(r=>hits.push(r)),n=0,pixels=640*360;
- let proc=scanChild=cp.spawn(ff,['-v','error','-threads','10','-i',f,'-an','-vf','fps=2,scale=640:360:flags=bilinear,format=gray','-f','rawvideo','pipe:1'],{windowsHide:true,stdio:['ignore','pipe','pipe']});
- let err='';proc.stderr.on('data',b=>err=(err+b).slice(-300));
- const rc=new Promise(resolve=>{proc.once('error',e=>{err=e.message;resolve(-1)});proc.once('close',resolve)});
- let buf=Buffer.alloc(pixels),used=0;
- for await(let chunk of proc.stdout){
-  for(let i=0;i<chunk.length;){
-   let size=Math.min(pixels-used,chunk.length-i);chunk.copy(buf,used,i,i+size);used+=size;i+=size;
-   if(used===pixels){
-    let [type,q]=pick(buf,640,360,['pass','result'],cfg.layout34 ? .73 : .81);
-    if(!type)[type,q]=pick(buf,640,360,['stage','game'],.81,.01);
-    tick(.25+n/2,type,q);used=0;n++;
-    if(n%20===0)busy='分析录像 '+Math.min(100,Math.floor(n*50/d))+'% · 已找到 '+hits.length+' 次结算';
+  const tick=tracker(r=>hits.push(r)),session=sessions.createTracker(),pixels=640*360;
+  let n=0;
+  busy='扫描结算画面';progress?.scan(0,d,0);
+  let proc=scanChild=cp.spawn(ff,['-nostdin','-v','error','-threads','10','-i',f,'-an','-vf','fps=2,scale=640:360:flags=bilinear,format=gray','-f','rawvideo','pipe:1'],{windowsHide:true,stdio:['ignore','pipe','pipe']});
+  let err='';proc.stderr.on('data',b=>err=(err+b).slice(-300));
+  const rc=new Promise(resolve=>{proc.once('error',e=>{err=e.message;resolve(-1)});proc.once('close',resolve)});
+  let buf=Buffer.alloc(pixels),used=0;
+  try{
+   for await(let chunk of proc.stdout){
+    for(let i=0;i<chunk.length;){
+     let size=Math.min(pixels-used,chunk.length-i);chunk.copy(buf,used,i,i+size);used+=size;i+=size;
+     if(used===pixels){
+      const t=.25+n/2;
+      session.push(buf,t);
+      if(readScores){
+       const [type,q]=scene(buf,player);
+       tick(t,type,q);
+      }
+      used=0;n++;
+      if(n%4===0){
+       progress?.scan(n/2,d,session.scanning(hits.length));
+       busy=progress?.message||'扫描录像 '+Math.min(100,Math.floor(n*50/d))+'%';
+      }
+     }
+    }
    }
+   const code=await rc;active();
+   if(code!==0||n===0){
+    if(err)log('解码详情 · '+err.trim());
+    throw Error('无法解码录像，请检查文件是否完整、能否正常播放。');
+   }
+  }finally{
+   if(proc.exitCode===null&&!proc.killed)proc.kill();
+   scanChild=null;
   }
+  const tail=tick(d+10,'eof');
+  if(tail&&tail.n>=12)log('末段没有结算画面，已略过');
+  hits=await session.finish(f,d,hits,player,active,log);
+  active();
+  if(hits.length){state.done[key]={version:ANALYSIS_VERSION,hits};persist()}
  }
- let code=await rc;scanChild=null;assert(!stop,'已停止');assert(code===0&&n>0,'解码失败 '+err);const tail=tick(d+10,'eof');if(tail&&tail.n>=12)log('录像末段从 '+tail.start+' 秒起未找到结算，未自动导出');
+ if(progress)progress.steps=hits.length;
  log('共发现 '+hits.length+' 次结算');
- for(let [i,h] of hits.entries()){
-  busy='读取成绩 '+(i+1)+' / '+hits.length;assert(!stop,'已停止');
-  if(state.rows.some(r=>r.f===f&&r.d===d&&Math.abs(r.at-h.at)<4&&(r.out||r.confirmed)))continue;
-  let row=await inspect(f,d,h,date||fmt(st.mtime));
-  if(!h.pass&&cfg.layout34){
-   busy='定位黑屏与转场 '+(i+1)+' / '+hits.length;
-   Object.assign(row,await refine(f,d,h));
-   if(i===0)checkWaitingScreen(row,waitedForGame);
-   if(row.edit.warning)log(row.title+' · '+row.edit.warning);
-   assert(!stop,'已停止');
-  }
-  log([row.title||row.dan,row.chart,row.start.toFixed(3)+'–'+row.end.toFixed(3)+' 秒',status(row)].join('  '));
-  state.rows=state.rows.filter(r=>!(r.f===f&&r.d===d&&Math.abs(r.at-h.at)<4));
-  state.rows.push(row);persist();
-  if(status(row)==='保留'&&testMode!=='check'&&!(testMode&&process.env.IIDX_DRY_RUN))await cut(row);
+ if(!hits.length){
+  const text='未识别到结算画面。请检查录像是否包含完整结算，换过布局可在设置里调整标注。';
+  progress?.detail(text);log(text);
  }
- if(hits.length)state.done[key]=true;
- persist();log(hits.length?'扫描结束，检查待核对项':'没有识别到结算，请检查模板，或用手动补录');
+ for(let [i,h] of hits.entries()){
+  active();
+  const position=(i+1)+' / '+hits.length;
+  if(progress)progress.step=i+1;
+  const detected=players.segmentId(source,h,layout);
+  const same=r=>r.segment===detected||((r.source?r.source===source:r.f?.toLowerCase()===f.toLowerCase())&&
+    (!!r.dan===!!h.course)&&(!r.layout||r.layout===layout||r.boundary||h.boundary||h.course)&&Math.abs(r.d-d)<.02&&
+    (Math.abs(r.at-h.at)<4||!h.course&&r.edit?.resultFirst!=null&&Math.abs(r.edit.resultFirst-h.first)<4));
+  const prior=state.rows.find(r=>same(r)&&r.out);
+  const previous=state.rows.find(same);
+  // A recognizer update may move the first visible frame. Retain the original
+  // best-score provenance on re-filter or retry within the same source.
+  const segment=previous?.segment||detected;
+  if(prior||state.processed[segment]){
+   progress?.detail('这段录像已导出',prior||{at:h.at});
+   setStage('recognize',1,'已处理 '+position);continue;
+  }
+  let row;
+  try{
+   setStage('recognize',0,'读取结算 '+position);
+   const day=date||previous?.date||fmt(st.mtime);
+   if(h.boundary||h.course){
+    setStage('locate',.18,(h.course?'核对段位选择与合格画面 ':'定位单曲起止 ')+position);
+    row=await sessions.prepare({id:uid(),f,d,date:day,h,player});
+   }else row=await inspect(f,d,h,day,player);
+   active();
+   Object.assign(row,{source,segment,layout,player});
+   if(!h.boundary&&!h.course&&!h.pass&&cfg.layout34){
+    setStage('locate',.18,'定位进场黑屏与结算转场 '+position);
+    Object.assign(row,await refine(f,d,h,row));
+    active();
+   }
+   if(i===0&&!h.course)checkWaitingScreen(row,waitedForGame);
+   row.decision=players.judge(row,state,player);
+   const label=status(row);
+   players.observe(row,state,player);
+   if(previous?.cleared&&label!=='保留')row.cleared=true;
+   log([row.title||row.dan||'未匹配曲目',row.chart,row.start.toFixed(2)+'–'+row.end.toFixed(2)+' 秒',label].filter(Boolean).join('  '));
+   state.rows=state.rows.filter(r=>!(same(r)&&!r.out&&!r.confirmed));
+   state.rows.push(row);persist();
+   if(label==='保留'&&testMode!=='check'&&!(testMode&&process.env.IIDX_DRY_RUN)){
+    setStage('encode',.32,'导出 '+(row.title||row.dan));
+    await cut(row,ratio=>progress?.encoding(ratio),options);
+    if(row.out){if(progress)progress.exported++}
+    else progress?.detail(reason(row)||'成片检查未通过',row,true);
+   }else if(label!=='保留')progress?.detail(label,row);
+  }catch(e){
+   active();
+   const short='本条处理失败 · '+e.message.slice(-175);
+   if(row&&!row.out){
+    row.error=short;
+    if(!state.rows.includes(row)){
+     state.rows=state.rows.filter(r=>!(same(r)&&!r.out&&!r.confirmed));
+     state.rows.push(row);
+    }
+    persist();
+   }
+   progress?.detail(short,row||{at:h.at},true);
+   log(short);
+   await closeOCR();
+  }
+  setStage('recognize',1,'已处理 '+position);
+ }
+ persist();
+ log('录像处理结束');
 }
-async function cut(r){
+async function scanDirect(...args){
+ assert(!busy,'正在执行其他操作');
+ stop=false;
+ try{return await scan(...args)}
+ finally{busy=''}
+}
+async function encode(args,duration,update){
+ active();
+ const proc=scanChild=cp.spawn(ff,['-nostats','-progress','pipe:1',...args],
+  {windowsHide:true,stdio:['ignore','pipe','pipe']});
+ let err='',buf='';
+ proc.stderr.on('data',b=>err=(err+b).slice(-460));
+ proc.stdout.on('data',b=>{
+  buf+=b;
+  let lines=buf.split(/\r?\n/);buf=lines.pop();
+  for(let line of lines){
+   if(!line.startsWith('out_time_us='))continue;
+   const t=Number(line.slice(12));
+   if(Number.isFinite(t))update?.(Math.min(.999,Math.max(0,t/1e6/duration)));
+  }
+ });
+ try{
+  const code=await new Promise((ok,bad)=>{proc.once('error',bad);proc.once('close',ok)});
+  active();
+  if(code!==0){
+   if(err)log('编码详情 · '+err.trim());
+   if(/no space|disk full|not enough space/i.test(err))throw Error('导出失败，成片所在磁盘空间不足。');
+   if(/permission denied|access is denied/i.test(err))throw Error('导出失败，请检查成片目录的写入权限。');
+   throw Error('编码失败，请检查磁盘空间和显卡驱动。可在设置中查看运行记录。');
+  }
+ }finally{scanChild=null}
+}
+
+let encoder;
+async function getEncoder(){
+ if(!encoder){
+  encoder=await selectEncoder(args=>run(ff,args));
+  if(encoder==='libx264')log('本机未能启用 NVENC，已改用 CPU 导出。');
+ }
+ return encoder;
+}
+async function cut(r,update,options=freezeOptions()){
+ assert(!r.segment||!state.processed[r.segment],'该片段已导出');
  assert(!r.out&&status(r)==='保留','暂不满足剪辑条件');
  assert(r.start>=0&&r.end>r.start&&r.end<=r.d+.1&&r.start<=r.at&&r.end>=r.at,'起止时间需包含结算帧');
- const m=meta(r),{base,file:out,tmp}=nextOutput('clips',m.title),source=media(r.f);
+ r.posting={...options.posting};
+ const m=meta(r,options.publish),{base,file:out}=nextOutput('clips',m.title),source=media(r.f);
  log('导出 '+m.title);
+ const tmp=path.join(path.dirname(out),'.iidx-'+uid()+'.part.mp4');
  const audio=!!(await run(probe,['-v','error','-select_streams','a:0','-show_entries','stream=index','-of','csv=p=0',source])).toString().trim();
- const {args,duration}=encodePlan(r,source,tmp,audio);
- await run(ff,args);
+ const {args,duration}=encodePlan(r,source,tmp,audio,await getEncoder());
+ try{
+  await encode(args,duration,update);
+  active();
  assert(Math.abs(await info(tmp)-duration)<.12,'导出时长异常，未写入灯表');
- const warning=await checkOutput(tmp,r.edit,audio);
+ const warning=r.edit?.version===multi.VERSION?await multi.checkOutput(tmp,r.edit,audio):
+   r.edit?.version===course.VERSION?await course.checkOutput(tmp,duration,r.edit):await checkOutput(tmp,r.edit,audio);
  if(warning){
-   r.ok=false;r.edit.warning=warning+'，请重新核对起止时间';
+   r.ok=false;r.edit.warning=warning;
    log(m.title+' · '+r.edit.warning+'。未更新灯表。');persist();return;
  }
- assert(!fs.existsSync(out)&&!fs.existsSync(base+'.json'),'同名成片已存在，保留临时文件');
+ active();
+ assert(!fs.existsSync(out)&&!fs.existsSync(base+'.json'),'同名成片已存在，已保留原成片');
  fs.renameSync(tmp,out);save(base+'.json',m);r.out=out;r.mediaBytes=fs.statSync(out).size;
- if(!r.dan)state.history[r.key]=r.lamp;
+ players.complete(r,state,r.player||options.player);
  persist();
+ }finally{
+  // Only an incomplete file produced by this invocation can have this random name.
+  try{if(fs.existsSync(tmp))fs.unlinkSync(tmp)}catch(e){log('未能清理本次未完成的临时成片')}
+ }
 }
+
 function bind(row,data){
  assert(!row.out,'已剪辑的条目不能修改');
  let song=db.find(x=>x.key===data.key);
@@ -324,155 +471,420 @@ function bind(row,data){
  }
  if(!r.dan){
    assert(song,'请从曲库选择谱面');Object.assign(r,{key:song.key,title:song.title,level:song.level,chart:song.chart});
-   assert([0,1,2,3].includes(r.lamp)&&[-1,0,1,2,3].includes(r.prev),'灯色无效');
-   if(r.prev>=0)state.history[r.key]=Math.max(r.prev,state.history[r.key]??-1);
+   assert([0,...players.lamps].includes(r.lamp)&&[-1,0,...players.lamps].includes(r.prev),'灯色无效');
+   r.player=players.settings(state.player);
+   r.side??=r.player.side;
+   r.prevKind=data.prevKind||'';
+   r.conflict=false;
+   r.scoreImproved=r.improved=false;
+   r.decision=players.judge(r,state,r.player);
  }
- Object.assign(row,r);persist();
-}
-function history(t){
- let entries=[];
- for(let line of t.trim().split(/\r?\n/)){
-  let [title,chart,l,...rest]=line.split('\t').map(x=>x.trim());
-  let songs=db.filter(x=>(x.title===title||x.key===title)&&x.chart===chart);
-  assert(!rest.length&&songs.length===1&&/^[0123]$/.test(l),'请核对曲名、谱面和灯色，未导入 '+line);
-  entries.push([songs[0].key,Number(l)]);
- }
- for(let [k,v] of entries)state.history[k]=Math.max(state.history[k]??-1,v);
- persist();log('导入 '+entries.length+' 条旧灯');
+ if(r.dan)r.decision=players.judge(r,state,state.player);
+ Object.assign(row,r);delete row.error;persist();
 }
 function report(){
  const days={};
  for(let r of state.rows){
-  let a=days[r.date]??={结算:0,白灯:0,硬白:0,全连:0,合格:0,成片:0};
+  if(!r.dan&&r.player&&r.chart&&(!r.chart.startsWith(r.player.mode)||r.player.mode==='SP'&&r.side!==r.player.side))continue;
+  let a=days[r.date]??={结算:0,白灯:0,闪灯:0,全连:0,合格:0,成片:0,蓝灯:0,绿灯:0,紫灯:0};
   a.结算++;
-  if(r.dan&&r.pass)a.合格++;else if(r.lamp>0)a[['','白灯','硬白','全连'][r.lamp]]++;
+  if(r.dan&&r.pass)a.合格++;else if(players.rank(r.lamp))a[['','紫灯','绿灯','蓝灯','白灯','闪灯','全连'][players.rank(r.lamp)]]++;
   if(r.out)a.成片++;
  }
- fs.writeFileSync('daily.csv','\ufeff日期,检测结算,HC,EXHC,FC,段位合格,已剪视频\r\n'+Object.keys(days).sort().map(d=>[d,...Object.values(days[d])].join(',')).join('\r\n'));
+ fs.writeFileSync('daily.csv','\ufeff日期,检测结算,HC,EXC,FC,段位合格,已剪视频,C,EC,AC\r\n'+Object.keys(days).sort().map(d=>[d,...Object.values(days[d])].join(',')).join('\r\n'));
  return days;
 }
 
 
-const host=async(command,args)=>{
+const {SubmissionPage}=require('./bili-session.cjs');
+const transport=async(command,args)=>{
  assert(!noUpload,'当前为仅本地模式，已禁用 B 站操作');
  if(desktop)return desktop.call(command,args);
- if(!browser)browser=new (require('./bili-browser.cjs').BiliWindow)({onClose:id=>uploads?.closed(id)});
+ if(!browser)browser=new (require('./bili-browser.cjs').BiliWindow)({onClose:id=>submission.closed(id)});
  return browser.call(command,args);
 };
+const submission=new SubmissionPage(transport,id=>uploads?.closed(id));
+const host=(command,args)=>submission.call(command,args);
 const uploads=noUpload?null:new DeliveryQueue({
- state,root,save:persist,meta,log,host,progress:text=>busy=text,receipts:read('upload-receipts.json',[])
+ state,root,save:persist,meta,log,host,receipts:read('upload-receipts.json',[]),
+ progress(text,{index,total,percent}){
+  busy=text;
+  if(progress?.status!=='running')return;
+  progress.stage='upload';progress.message=text;
+  // The scan and encoder account for 92% of an upload-enabled batch.
+  // Keep 100% for an explicit outcome, independent of file-level 100%.
+  const overall=92+Math.floor(8*(index+percent/100)/total);
+  progress.percent=Math.max(progress.percent,Math.min(99,overall));
+ }
 });
 const snapshot=()=>new Set(state.rows.filter(r=>r.out).map(r=>r.id));
 const {Recording,waitForFile,checkWaitingScreen}=require('./recording.cjs');
-let uploadOnExit=false,lastRecording=null;
+const video=require('./obs-video.cjs');
+let obsQuestion=null,expectedVideo=null;
+const chooseVideo=(prompt,ws)=>new Promise((resolve,reject)=>{
+ if(recorder.session?.ws!==ws)throw Error('OBS 已断开，本次开练已取消。');
+ const id=uid();
+ const end=(choice,error)=>{
+  if(obsQuestion?.id!==id)return;
+  ws.off('ConnectionClosed',closed);
+  obsQuestion=null;
+  if(error)reject(error);else resolve(choice);
+ };
+ function closed(){end(null,Error('OBS 已断开，本次开练已取消。'))}
+ ws.once('ConnectionClosed',closed);
+ obsQuestion={id,prompt,end};busy='等待确认 OBS 录像设置';
+});
+async function prepareVideo(call,ws){
+ const result=await video.beforeRecord(call,{
+  choose:prompt=>chooseVideo(prompt,ws),
+  kept:Array.isArray(state.obsKeep)?state.obsKeep:[],
+  remember:sig=>saveSection('obsKeep',[sig,...(Array.isArray(state.obsKeep)?state.obsKeep:[]).filter(x=>x!==sig)].slice(0,32)),
+  backup:entry=>saveSection('obsBackup',entry),log
+ });
+ expectedVideo=result;
+ return result;
+}
+async function inspectRecording(f){
+ try{
+  const data=await run(probe,['-v','error','-select_streams','v:0','-show_entries','stream=width,height,avg_frame_rate,r_frame_rate','-of','json',f]);
+  return video.fileWarning(JSON.parse(data.toString()).streams?.[0],expectedVideo);
+ }catch{return '未读到录像的实际视频参数，请在 OBS 核对输出。'}
+}
+let uploadOnExit=false,lastRecording=null,sessionOptions=null,batchOptions=null;
 const recorder=new Recording({port:obsPort,log,onInterrupted:notice=>{lastRecording=notice},onExit(){
  if(!busy)job('游戏退出，正在停止录制',()=>finish(uploadOnExit));
 }});
 async function begin({password,exe,upload}){
  lastRecording=null;
+ sessionOptions=freezeOptions();
  uploadOnExit=!noUpload&&upload===true;
- try{await recorder.start({password,exe})}
+ expectedVideo=null;
+ try{if(await recorder.start({password,exe,beforeRecord:prepareVideo})===false){
+   notice={type:'info',message:'已取消本次开练，未开始录制。'};sessionOptions=null;uploadOnExit=false;
+  }}
  catch(e){lastRecording={error:e.message};throw e}
 }
-async function finish(upload){
+let batchUploads=[];
+function startBatch(total,upload,options=freezeOptions()){
+ batchOptions=options;
+ batchUploads=[];
+ progress=new Batch(total,!noUpload&&upload===true);
+}
+// Keep the last batch's outcome separate from older queued items. Read the
+// phases again after a manual resume or verification so the summary stays true.
+function batchDelivery(){
+ if(!batchUploads.length)return;
+ const result={total:batchUploads.length,ready:0,check:0,waiting:0,duplicate:0,handled:0,submitted:0};
+ for(const r of batchUploads){
+  const p=phase(r);
+  if(p==='ready')result.ready++;
+  else if(['review','uncertain','unconfirmed','cover','prepared'].includes(p))result.check++;
+  else if(p==='submitted')result.submitted++;
+  else if(p==='duplicate')result.duplicate++;
+  else if(p==='done')result.handled++;
+  else result.waiting++;
+ }
+ return result;
+}
+function finishBatch(error){
+ if(!progress||progress.status!=='running')return;
+ const p=progress;
+ const onlyFailures=p.failed>0&&!p.exported&&!p.skipped&&!p.details.some(d=>!d.failed);
+ const outcome=stop?'cancelled':error||onlyFailures?'error':'done';
+ const sent=batchDelivery();
+ const msg=(stop?'已停止':outcome==='error'?'处理失败':p.failed?'部分完成':sent?'剪辑完成':'处理完成')+' · 导出 '+p.exported+' 条 · 跳过 '+p.skipped+' 条'+(p.failed?' · 失败 '+p.failed+' 条':'')+
+  (sent?(sent.submitted?' · 已提交 '+sent.submitted+' 条':'')+' · 待手动发布 '+sent.ready+' 条 · 待检查 '+sent.check+' 条 · 待上传 '+sent.waiting+' 条'+(sent.duplicate?' · 疑似重复 '+sent.duplicate+' 条':''):'');
+ p.end(outcome,msg+(error&&!stop?' · '+error.message:''));
+ if(p.failed&&!stop)notice={type:'error',message:error?.message||p.lastError||msg};
+ else if(!p.steps&&!p.exported&&!p.skipped&&!stop&&p.details.length)notice={type:'info',message:p.details[0].reason};
+ log(p.message);
+}
+async function processFiles(files,date,upload,waiting=0){
  const before=snapshot();
+ for(const [i,f] of files.entries()){
+  active();
+  progress.begin(i+1,f);
+  try{
+   await scan(f,date,waiting,batchOptions);
+   progress.processed++;
+  }catch(e){
+   if(stop)throw e;
+   progress.detail(e.message,null,true);
+   log(progress.file+' · '+e.message);
+  }
+ }
+ active();
+ const exports=newExports(state.rows,before);
+ const fresh=exports.filter(r=>!r.boundary);
+ if(progress.upload&&exports.length>fresh.length)log('完整单曲已保存在本机，未自动上传。可在成片页勾选后上传。');
+ if(progress.upload&&fresh.length){
+  progress.move('upload','正在准备新成片的投稿信息',1);
+  batchUploads=fresh;
+  await closeOCR();
+  active();
+  await uploads.dispatch(fresh,{publish:batchOptions.publish,automatic:true,skipUncertain:true});
+ }
+}
+async function finish(upload){
+ startBatch(1,upload,sessionOptions||freezeOptions());
  let f;
  try{
   const waitedForGame=recorder.waitedForGame;
   f=await recorder.stop();
   lastRecording={file:f};
   log('整场源文件 '+f);busy='等待 OBS 写入录像';
-  await waitForFile(f,info);
-  if(stop)throw Error('已取消处理，原录像已保留');
-  busy='分析整场录像';await scan(f,undefined,waitedForGame);
-  const rows=state.rows.filter(r=>r.f===f);
-  const exported=rows.filter(r=>r.out).length;
-  const review=rows.filter(r=>!r.out&&/核对|确认|保留/.test(status(r))).length;
-  lastRecording={file:f,total:rows.length,exported,review};
-  log('本场处理完成 · '+rows.length+' 次结算 · 导出 '+exported+' 首 · 待核对 '+review+' 条');
- }catch(e){
-  lastRecording={file:f,error:e.message};throw e;
- }
- if(!noUpload&&!stop&&upload===true)await uploads.dispatch(newExports(state.rows,before));
+  progress.message=busy;
+  await waitForFile(f,info);active();
+  const warning=await inspectRecording(f);
+  if(warning){lastRecording.warning=warning;log(warning)}
+  await processFiles([f],undefined,upload,waitedForGame);
+  const {exported,skipped,failed}=progress;
+  lastRecording={file:f,total:state.rows.filter(r=>r.f===f).length,exported,skipped,failed,warning};
+  if(failed&&!progress.processed)lastRecording.error=progress.lastError;
+ }catch(e){lastRecording={file:f,error:e.message};throw e}
 }
 function job(name,fn){
- assert(!busy,'正在执行其他操作');busy=name;stop=false;
- Promise.resolve().then(fn).catch(e=>log('未完成 '+e.message)).finally(async()=>{
-  if(ocr){await ocr.terminate().catch(()=>{});ocr=null}
-  busy='';report();
+ assert(!busy,'正在执行其他操作');
+ busy=name;stop=false;notice=null;
+ let error;
+ Promise.resolve().then(fn).catch(e=>{
+  error=e;notice={type:stop?'info':'error',message:e.message};
+  log((stop?'已停止 ':'未完成 ')+e.message);
+ }).finally(async()=>{
+  await closeOCR();
+  finishBatch(error);
+  busy='';
+  try{report()}catch(e){notice={type:'error',message:'每日统计没有写入，请关闭打开的 daily.csv 后重试。'};log(notice.message)}
  });
 }
 
-
+// The bundled log is read locally. No update service or browser is needed.
+const releaseLog=fs.readFileSync(path.join(__dirname,'CHANGELOG.md'),'utf8')
+ .split(/^## /m).slice(1).map(section=>{
+  const [heading,...lines]=section.trim().split(/\r?\n/);
+  const notes=lines.filter(line=>line.startsWith('- ')).map(line=>line.slice(2)
+    .replace(/\[[^\]]+\]\([^)]+\)/g,'').replaceAll('`','').trim()).filter(Boolean);
+  return {heading,notes};
+ });
+const version=releaseLog[0]?.heading.split(/\s+/)[0]||'';
 const token=crypto.randomBytes(24).toString('hex');
 let origin;
+// Resolve the list again when the user confirms. Only row IDs cross the
+// bridge, never a caller-supplied media path or an implicit "all" request.
+function distinctRows(){
+ const seen=new Set(state.pending.map(p=>typeof p==='string'?p:p?.id));
+ const unique=new Set();
+ for(const r of state.rows){
+  if(typeof r.id!=='string'||!r.id.trim())continue;
+  if(seen.has(r.id))unique.delete(r.id);
+  else {seen.add(r.id);unique.add(r.id)}
+ }
+ return unique;
+}
+function uploadPreferences(row){
+ if(!phase(row)&&!row.bili?.allowResend)return state.publish;
+ return row.publishBatch&&row.publish?row.publish:{};
+}
+// A manual action can resume an earlier batch with different saved settings.
+// Confirm the exact rows that may publish, even if the current toggle is off.
+function verifyManualUpload(rows,request){
+ assert(!rows.some(r=>r.submissionAttempted),'该成片已尝试提交，请先在创作中心确认结果。');
+ const expected=rows.filter(r=>uploadPreferences(r)?.autoPublish===true).map(r=>r.id);
+ const ids=request.publishIds??[];
+ assert(Array.isArray(ids)&&ids.length===expected.length&&new Set(ids).size===ids.length&&
+   expected.every(id=>ids.includes(id)),'自动发布范围发生变化，请重新核对成片。此次未上传。');
+}
+function selectableUploads(unique=distinctRows()){
+ const candidates=new Map();
+ if(noUpload)return candidates;
+ for(const r of state.rows){
+  if(!unique.has(r.id)||typeof r.out!=='string'||!r.out||
+     r.cleared||r.uploaded||r.submissionAttempted||r.bili?.allowResend||uploads.active===r.id||!['','queued','blocked','login'].includes(phase(r)))continue;
+  candidates.set(r.id,r);
+ }
+ return candidates;
+}
 function view(){
- return {busy,desktop:!!desktop,delivery:uploads?.view,uploadOnExit:recorder.active&&uploadOnExit,owner:recorder.active,recording:recorder.view(),lastRecording,noUpload,obsPort,logs,areas:Object.keys(cfg),count:db.length,known:Object.keys(state.history).length,rows:state.rows.slice().reverse().map(r=>({...r,status:status(r),phase:phase(r),pageOpen:uploads?.windows.has(r.id),meta:r.out?meta(r):null}))};
+ const unique=distinctRows(),selectable=selectableUploads(unique),checks=uploads?.needsCheck||[];
+ const rows=state.rows.filter(r=>!r.cleared).reverse().map(r=>{
+  const label=status(r);
+  return {...r,title:r.key||r.dan||r.out||r.boundary?r.title:'',status:label,reason:reason(r),
+   clearable:clearable(r,uploads,state.pending),phase:phase(r),canSelectUpload:selectable.has(r.id),
+   canContinueSingle:selectable.has(r.id)&&uploads.canContinueSingle(r,checks),
+   uploadIdConflict:!unique.has(r.id),pageOpen:!!uploads?.windows.has(r.id),meta:r.out?meta(r,uploadPreferences(r)):null};
+ });
+ const current=progress&&batchUploads.length?{...progress,delivery:batchDelivery()}:progress;
+ return {busy,version,desktop:!!desktop,progress:current,notice,delivery:uploads?.view,uploadOnExit:recorder.active&&uploadOnExit,
+  owner:recorder.active,recording:recorder.view(),lastRecording,noUpload,obsPort,obsPrompt:obsQuestion?{id:obsQuestion.id,...obsQuestion.prompt}:null,logs,areas:Object.keys(cfg),count:db.length,
+  catalog:{...catalogInfo,revision:catalogRevision,result:catalogResult,locked:catalogLocked},
+  player:state.player,publish:state.publish,activeSettings:recorder.active?sessionOptions:progress?.status==='running'?batchOptions:null,
+  posting:{...state.posting},known:Object.keys(state.history).length,rows};
 }
 async function act(b){
  let {op,id}=b,row=state.rows.find(r=>r.id===id);
  if(noUpload){
-  assert(!['upload','login','retry','resume','pause','verify','handled','focus','forget'].includes(op),'当前为仅本地模式，已禁用 B 站操作');
+  assert(!['upload','uploadSelected','login','retry','resume','resumeOne','pause','verify','refill','handled','focus','forget'].includes(op),'当前为仅本地模式，已禁用 B 站操作');
   b.upload=false;
  }
+ if(['upload','resumeOne','retry','handled','verify','refill','focus'].includes(op))
+  assert(row&&distinctRows().has(id),'未找到唯一的成片记录，已停止本次操作。请核对数据目录里的记录。');
  if(op==='view')return view();
+ if(op==='changelog')return releaseLog;
+ if(op==='savePublish'){
+  assert(!noUpload,'仅本地模式下不能保存投稿设置');
+  assert(b.publish&&typeof b.publish==='object','请检查投稿设置');
+  return saveSection('publish',publishFields(b.publish,{checkFolder:true}));
+ }
+ if(op==='groups'){
+  assert(!noUpload&&!busy&&!recorder.active,'请在空闲时读取助手投稿页中的合集');
+  return uploads.groups();
+ }
+ if(op==='savePlayer'){
+  assert(b.player&&typeof b.player==='object'&&!Array.isArray(b.player),'请确认玩家设置');
+  return saveSection('player',players.settings(b.player));
+ }
  if(op==='selfcheck'&&desktop&&noUpload&&process.env.IIDX_SELFTEST==='1'){
   const tmp=path.join(root,'check.mp4');
-  await run(ff,['-v','error','-n','-f','lavfi','-i','color=black:s=320x180:r=30:d=1','-c:v','h264_nvenc','-preset','p5',tmp]);
+  const codec=await getEncoder();
+  await run(ff,['-v','error','-n','-f','lavfi','-i','color=black:s=320x180:r=30:d=1','-c:v',codec,tmp]);
   const duration=await info(tmp),im=PNG.sync.read(await frame(tmp,0,320));
   assert(duration>.95&&im.width===320&&im.height===180,'视频自检失败');
   const worker=await ocrWorker();
   await worker.terminate();
-  return {ok:true,charts:db.length,areas:Object.keys(cfg).length,obsPort,noUpload,ffmpeg:true,nvenc:true,ffprobe:true,ocr:['jpn','eng']};
+  return {ok:true,charts:db.length,areas:Object.keys(cfg).length,obsPort,noUpload,ffmpeg:true,codec,nvenc:codec==='h264_nvenc',ffprobe:true,ocr:['jpn','eng']};
  }
- if(op==='list')return db.map(({key,title,artist,chart,level,notes})=>({key,title,artist,chart,level,notes}));
+ if(op==='list')return db.map(({key,title,artist,chart,level,notes,alias,platforms,manual})=>({key,title,artist,chart,level,notes,
+  platforms:platforms||['34'],manual:manual||undefined,
+  alias:alias?.length?alias:undefined,lamp:state.history[key]||0}));
  if(op==='image')return (await frame(media(b.f),+b.t,960,b.tail===true)).toString('base64');
  if(op==='info')return info(media(b.f));
- if(op==='open')return void cp.spawn('explorer.exe',[path.resolve('clips')],{windowsHide:true});
- if(op==='openData')return void cp.spawn('explorer.exe',[root],{windowsHide:true});
- if(op==='cancel'){assert(!uploads?.active,'上传时请使用本条后暂停');stop=true;scanChild?.kill();return}
+ if(op==='open'||op==='openData')return openFolder(root,op==='open'?'clips':'data',desktop);
+
+ if(op==='obsChoose'){
+  const q=obsQuestion;
+  assert(q&&id===q.id,'本次 OBS 选择已结束，请重新开练。');
+  assert(['keep','cancel'].includes(b.choice)||b.choice==='adjust'&&q.prompt.adjustable,'当前不能调整 OBS 录像设置');
+  busy=b.choice==='adjust'?'调整并复查 OBS 录像设置':'核对 OBS 录制状态';
+  q.end(b.choice);return true;
+ }
+ if(op==='cancel'&&obsQuestion){obsQuestion.end('cancel');return}
+ if(op==='cancel'){assert(!uploads?.active,'上传时请使用本条后暂停');stop=true;catalogRequest?.abort();scanChild?.kill();return}
  if(op==='pause')return uploads.pause();
- if(op==='focus')return uploads.focus(row);
+ if(op==='focus'){
+  assert(!busy||uploads?.active===id,'请等当前稿件核对完成，再切换稿件。');
+  return uploads.focus(row);
+ }
  assert(!busy,'任务执行中，请稍后再试');
+ if(op==='clearResults'){
+  assert(b.confirm===true,'请先确认清空列表');
+  assert(!recorder.active&&!uploads?.active,'任务进行中，请结束后再清空');
+  const result=clearResults(state,uploads);persist();
+  logs=[];progress=null;batchUploads=[];lastRecording=null;notice=null;
+  return result;
+ }
+ if(op==='obsDownload'){
+  assert(desktop,'请在浏览器访问 https://obsproject.com/zh-cn/download');
+  return desktop.call('obsDownload',{});
+ }
+ if(op==='obsCheck'){
+  assert(!recorder.active,'正在录制，无需重复连接');
+  return recorder.check({password:b.password});
+ }
+ if(op==='resetAreas'){
+  assert(b.confirm===true,'请确认恢复默认标注');
+  assert(!recorder.active,'请先结束练习');
+  const next=defaultAreas();
+  assert(next.layout34&&next.game&&next.result,'默认标注文件损坏');
+  save(cfgPath,next);
+  for(const key of Object.keys(cfg))delete cfg[key];
+  Object.assign(cfg,next);
+  return {ok:true};
+ }
  if(op==='finish')return job('停止录制',()=>finish(uploadOnExit));
  assert(!recorder.active,'请先结束练习');
  if(op==='mark')return mark(b);
+ if(op==='savePosting'){
+  assert(!noUpload,'当前为仅本地模式，已禁用 B 站操作');
+  const old=state.posting;
+  state.posting=postingFields(b);
+  try{persist()}catch(e){state.posting=old;throw e}
+  return {...state.posting};
+ }
  if(op==='begin')return job('连接 OBS',()=>begin(b));
  if(op==='update')return job('同步曲库',update);
- if(op==='scan')return job('离线处理',async()=>{
-  const before=snapshot();
-  for(let f of b.files){if(stop)break;try{await scan(f,b.date)}catch(e){log(f+' '+e.message)}}
-  if(!stop&&!noUpload&&b.upload===true)await uploads.dispatch(newExports(state.rows,before));
- });
+ if(op==='importCharts'){
+  writableCatalog();
+  const result=commitCatalog(catalog.importText(db,b.text));
+  log('手工补录 · 新增 '+result.added+' 张，补充 '+result.updated+' 张，重复 '+result.duplicates+' 张');
+  return result;
+ }
+ if(op==='scan'){
+  const files=Array.isArray(b.files)?[...new Set(b.files.map(f=>String(f).trim()).filter(Boolean))]:[];
+  assert(files.length,'请先选择录像');
+  assert(!b.date||/^\d{4}-\d{2}-\d{2}$/.test(b.date),'日期无效');
+  startBatch(files.length,b.upload);
+  return job('离线处理',()=>processFiles(files,b.date,b.upload));
+ }
  if(op==='login')return job('打开 B 站扫码登录',()=>uploads.login());
  if(op==='forget'){
   assert(desktop&&b.confirm===true,'请确认清除登录');
   return job('清除助手登录',()=>uploads.clear());
  }
  if(op==='upload'){
-  assert(row?.out&&!phase(row),'请选择一条未上传的成片');
-  return job('准备上传',()=>uploads.dispatch([row]));
+  assert(!row?.cleared&&row?.out&&!phase(row),'请选择一条未上传的成片');
+  verifyManualUpload([row],b);
+  const {publish}=freezeOptions();
+  return job('准备上传',()=>uploads.dispatch([row],{publish,waitForLogin:b.waitForLogin===true,skipUncertain:true}));
  }
- if(op==='resume')return job('继续上传队列',()=>uploads.dispatch(uploads.waiting,{resume:true}));
+ if(op==='uploadSelected'){
+  assert(b.confirm===true,'请先确认要上传的成片');
+  const ids=b.ids;
+  assert(Array.isArray(ids)&&ids.length&&ids.every(id=>typeof id==='string'&&id.trim()),'请勾选要上传的成片');
+  assert(new Set(ids).size===ids.length,'所选成片有重复，请重新勾选');
+  assert(!uploads.active&&!uploads.view.review,'请先完成当前上传并核对已上传稿件的表单');
+  const candidates=selectableUploads(),rows=ids.map(id=>candidates.get(id));
+  assert(rows.every(Boolean),'所选成片已变化或需要单独处理，请重新勾选。此次未上传任何文件。');
+  verifyManualUpload(rows,b);
+  const {publish}=freezeOptions();
+  return job('准备上传所选的 '+rows.length+' 条成片',()=>
+   uploads.dispatch(rows,{publish,selected:true,waitForLogin:true,skipUncertain:true}));
+ }
+ if(op==='resumeOne'){
+  assert(row?.out&&!row.cleared&&uploads.waiting.includes(row),'请选择一条尚未发送的排队成片');
+  verifyManualUpload([row],b);
+  return job('继续这条成片',()=>uploads.dispatch([row],{resume:true,single:true,skipUncertain:true}));
+ }
+ if(op==='resume'){
+  const candidates=selectableUploads(),rows=uploads.waiting.filter(r=>candidates.get(r.id)===r);
+  assert(rows.length,'没有可批量继续的成片。已允许重传的成片请单独点「继续这条」。');
+  verifyManualUpload(rows,b);
+  return job('继续上传队列',()=>uploads.dispatch(rows,{resume:true,skipUncertain:true}));
+ }
  if(op==='retry')return uploads.reset(row,b.confirm);
  if(op==='handled')return uploads.handled(row);
  if(op==='verify')return job('复核原投稿页',()=>uploads.verify(row));
- if(op==='history')return history(b.text);
+ if(op==='refill'){
+  assert(b.confirm===true,'请先确认在原投稿窗口补填信息');
+  return job('补填原稿件信息',()=>uploads.verify(row,{refill:true}));
+ }
  if(op==='daily')return report();
  if(op==='new'){
   let f=media(b.f),d=await info(f),at=+b.t;
   assert(at>=0&&at<=d,'结算时间无效');
-  row={id:uid(),f,d,at,date:b.date||fmt(fs.statSync(f).mtime),title:'手动补录',start:Math.max(0,at-150),end:Math.min(at+3,d),lamp:-1,prev:-1};
+  const source=players.sourceId(f),layout=players.layout(state.player),segment=players.segmentId(source,{at},layout);
+  assert(!state.rows.some(r=>r.out&&r.source===source&&Math.abs(at-r.at)<4),'该片段已导出');
+  row={id:uid(),f,d,at,source,layout,segment,date:b.date||fmt(fs.statSync(f).mtime),title:'手动补录',start:Math.max(0,at-150),end:Math.min(at+3,d),lamp:-1,prev:-1};
   state.rows.push(row);persist();return row.id;
  }
  if(op==='skip'&&row&&!row.out){row.skip=true;persist();return}
- if(op==='bind'&&row){
+ if(op==='bind'&&row&&!row.cleared){
   bind(row,b);
+  const options=freezeOptions();
   if(status(row)==='保留')job('导出视频',async()=>{
-   await cut(row);
-   if(row.out&&!noUpload&&!stop&&b.upload===true)await uploads.dispatch([row]);
+   await cut(row,undefined,options);
+   if(row.out&&!noUpload&&!stop&&b.upload===true)await uploads.dispatch([row],{publish:options.publish,automatic:true,skipUncertain:true});
   });
-  else log('已核对 · '+status(row));
+  else log('已处理 · '+status(row));
   return;
  }
  throw Error('操作无效');
@@ -487,11 +899,14 @@ function initCatalog(){
    let n=parseInt(s,36),chart=charts[i];list.push({key:'S'+id+'-'+chart,title,artist,genre,version,gameID,chart,level:Math.floor(n/10000),notes:n%10000});
   }});
  }
- assert(list.length>=12000,'离线谱面不全');db=list;save('songs.json',db);
+ assert(list.length>=12000,'离线谱面不全');commitCatalog(catalog.merge([],list));
 }
 const server=http.createServer(async(req,res)=>{
  res.setHeader('Cache-Control','no-store');res.setHeader('X-Frame-Options','DENY');res.setHeader('Referrer-Policy','no-referrer');
  if('http://'+req.headers.host!==origin){res.writeHead(403);res.end();return}
+ if(req.method==='GET'&&req.url==='/mascot.png'){
+  res.writeHead(200,{'Content-Type':'image/png'});res.end(fs.readFileSync(path.join(__dirname,'mascot.png')));return;
+ }
  if(req.method==='GET'&&req.url==='/'+token){
   res.writeHead(200,{'Content-Type':'text/html;charset=utf-8'});res.end(html);return;
  }
@@ -517,7 +932,7 @@ const html=desktop?'':fs.readFileSync(path.join(__dirname,'workbench.html'),'utf
 if(require.main===module){
  if(desktop){
   initCatalog();
-  desktop.start({act,closed:id=>uploads?.closed(id),safety:()=>({recording:recorder.active,busy,active:!!uploads?.active})});
+  desktop.start({act,closed:id=>submission.closed(id),safety:()=>({recording:recorder.active,busy,active:!!uploads?.active})});
  }else start();
 }
-else module.exports={scan,inspect,mark,state,cfg,db,report,cut,status,decide,tracker,recognize,frame,gray,values,similarity,meta,close:async()=>ocr?.terminate()};
+else module.exports={act,view,scan:scanDirect,scene,inspect,readResult,extractResult,mark,state,cfg,get db(){return db},report,cut,status,decide,tracker,recognize,frame,gray,values,similarity,meta,close:closeOCR};

@@ -19,7 +19,7 @@ namespace IIDX {
   Task<CoreWebView2Environment> member;
   bool started,closingCheck,closing,failed;
   public Studio(){
-   Text=App.Caption+"   ·   34";Icon=App.Icon;
+   Text=App.Caption+"   ·   IIDX 22–34";Icon=App.Icon;
    StartPosition=FormStartPosition.CenterScreen;MinimumSize=new Size(830,630);
    Size=new Size(1230,970);BackColor=Color.FromArgb(13,18,27);
    if(App.Smoke){Opacity=0;ShowInTaskbar=false;}
@@ -45,8 +45,12 @@ namespace IIDX {
   }
   void Enqueue(Action fn){if(!closing&&!IsDisposed&&IsHandleCreated)try{BeginInvoke(fn);}catch(InvalidOperationException){}}
   async Task Start(){
-   var env=await CoreWebView2Environment.CreateAsync(null,Path.Combine(App.Profiles,"Workbench"));
-   await ui.EnsureCoreWebView2Async(env);
+   try{
+    var env=await CoreWebView2Environment.CreateAsync(null,Path.Combine(App.Profiles,"Workbench"));
+    await ui.EnsureCoreWebView2Async(env);
+   }catch(Exception ex){
+    throw new InvalidOperationException("WebView2 未能启动，请先检查本机运行目录权限，必要时从微软官网下载或修复 WebView2 运行时。\r\n"+RuntimeInstaller.Website+"\r\n"+ex.Message,ex);
+   }
    var w=ui.CoreWebView2;
    App.Secure(w,true);
    w.SetVirtualHostNameToFolderMapping("iidx.local",Path.Combine(App.Base,"web"),CoreWebView2HostResourceAccessKind.Deny);
@@ -69,7 +73,7 @@ namespace IIDX {
    PrepareFixture();
 #endif
    var vars=node.StartInfo.EnvironmentVariables;
-   foreach(var name in new[]{"NODE_OPTIONS","NODE_PATH","IIDX_TEST","IIDX_DEBUG","IIDX_DRY_RUN","IIDX_OBS_CASE","npm_config_arch","npm_config_platform"})vars.Remove(name);
+   foreach(var name in new[]{"NODE_OPTIONS","NODE_PATH","IIDX_TEST","IIDX_DEBUG","IIDX_DRY_RUN","IIDX_OBS_CASE","IIDX_SELFTEST_MEDIA","npm_config_arch","npm_config_platform"})vars.Remove(name);
    vars["IIDX_DESKTOP"]="1";vars["IIDX_DATA"]=App.Data;vars["IIDX_NO_UPLOAD"]=App.Local?"1":"0";
    vars["IIDX_SELFTEST"]=App.Smoke?"1":"0";
    node.EnableRaisingEvents=true;

@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using System.Diagnostics;
 using System.Threading.Tasks;
 using System.Windows.Forms;
 using Microsoft.Web.WebView2.Core;
@@ -19,6 +20,13 @@ namespace IIDX {
     Map m=App.Decode(e.WebMessageAsJson);
     if(App.Get(m,"t")!="api"||!m.ContainsKey("id")||!m.ContainsKey("body"))return;
     var b=m["body"] as Map;
+    if(App.Get(b,"op")=="pickFolder"){
+     string folder="";
+     using(var picker=new FolderBrowserDialog{
+      Description="选择封面图片文件夹",ShowNewFolderButton=false
+     }){if(picker.ShowDialog(this)==DialogResult.OK)folder=picker.SelectedPath;}
+     ui.CoreWebView2.PostWebMessageAsJson(App.Serialize(new{t="reply",id=m["id"],value=folder}));return;
+    }
     if(App.Get(b,"op")=="pick"){
      string[] files=new string[0];
      using(var picker=new OpenFileDialog{
@@ -51,6 +59,23 @@ namespace IIDX {
    return member;
   }
   async Task<object> Native(string cmd,Map args){
+   // The UI sends a choice, never a path or shell command. This also works offline.
+   if(cmd=="obsDownload"){
+    using(var handle=Process.Start(new ProcessStartInfo {
+     FileName="https://obsproject.com/zh-cn/download",UseShellExecute=true,Verb="open",WindowStyle=ProcessWindowStyle.Normal
+    })){}
+    return true;
+   }
+   if(cmd=="folder"){
+    string kind=App.Get(args,"kind");
+    if(kind!="clips"&&kind!="data")throw new Exception("不是助手的目录");
+    string folder=Path.GetFullPath(kind=="data"?App.Data:Path.Combine(App.Data,"clips"));
+    Directory.CreateDirectory(folder);
+    using(var explorer=Process.Start(new ProcessStartInfo{
+     FileName=folder,UseShellExecute=true,Verb="open",WindowStyle=ProcessWindowStyle.Normal
+    })){}
+    return true;
+   }
    if(App.Local)throw new Exception("仅本地模式已禁用上传");
    if(cmd=="clear"){
     if(pages.Count>0)throw new Exception("请先保存重要稿件并关闭助手内所有 B 站窗口");
@@ -77,9 +102,18 @@ namespace IIDX {
     p.Raise();return true;
    }
    if(cmd=="page")return p==null?(object)new{phase="closed"}:await p.Page(args);
+   if(cmd=="choose"){
+    if(p==null)return new{attempted=false,reason="投稿窗口已关闭"};
+    try{return await p.Choose(args);}
+    catch(Exception ex){
+     // A preceding successful upload on this page says nothing about
+     // whether the current file has crossed the selection boundary.
+     if(p.Attempted(App.Get(args,"clipId")))throw;
+     return new{attempted=false,reason=ex.Message};
+    }
+   }
    if(p==null)throw new Exception("投稿窗口已关闭");
    if(cmd=="focus"){p.Raise();return true;}
-   if(cmd=="choose"){await p.Choose(App.Get(args,"file"));return true;}
    throw new Exception("不支持的操作");
   }
  }

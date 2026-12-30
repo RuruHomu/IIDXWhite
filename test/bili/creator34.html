@@ -1,0 +1,159 @@
+<!doctype html><html lang="zh"><meta charset="utf-8"><title>离线创作中心</title>
+<style>
+body{font:15px Arial;margin:1em}button,input,div{margin:3px;padding:2px}.task-list-content{display:flex}
+.task-selected{background:#eef}.ql-editor{min-height:2em}.cover-preview img,.cover-crop img,.recommend-item img{width:80px}
+</style>
+<div class="bcc-upload-wrapper"><div class="upload-area">上传视频</div>
+ <input id="video" type="file" accept=".mp4,.flv" hidden></div>
+<div class="task-list-content" hidden>
+ <div class="task-list-content-btn"><svg class="icon-sprite-add" width="10" height="10"></svg>添加视频</div>
+</div>
+<main></main>
+<button type="button" id="part">添加分P</button>
+<button type="button" id="draft">存草稿</button>
+<button type="button" class="submit-btn">立即投稿</button>
+<template id="form">
+ <div>
+  <div class="file-item"><div class="file-item-content"><span class="title-text"></span>
+   <div class="file-item-content-status-text"><span class="success">上传完成</span></div></div></div>
+  <input placeholder="请输入稿件标题">
+  <div class="select-controller"><button class="select-item-cont">生活</button></div>
+  <div class="drop-list-v2-item-cont" hidden><button class="item-cont-main">游戏</button></div>
+  <div class="archive-info-editor"><div class="ql-editor" contenteditable="true"><p><br></p></div></div>
+  <div class="tag-pre-wrp"></div><input placeholder="按回车键Enter创建标签">
+  <div class="bcc-select declaration"><input readonly placeholder="请选择符合您视频内容的创作声明">
+   <div class="options" hidden><button class="bcc-select-option">原创声明</button><button class="bcc-select-option">内容无需标注</button></div>
+  </div>
+  <div class="season-select"><button class="season-enter-text-default">请选择合集</button></div>
+  <div class="season-item" hidden>
+   <button class="season-item-title">IIDX-111</button><button class="season-item-title">IIDX-11</button>
+   <button class="season-item-title">IIDX-10</button><button class="season-item-title">我的 AAA</button>
+  </div>
+  <div class="video-season-checkbox-item" hidden><label><input type="checkbox"><span class="bcc-checkbox-label">此稿件不生成更新推送</span></label></div>
+  <div class="cover-v2">
+   <div class="cover-preview"></div>
+   <button class="cover-edit">设置封面</button>
+   <div class="cover-dialog" hidden>
+    <div class="cover-recommend"><button class="recommend-item disabled"><img></button><button class="recommend-item"><img></button></div>
+    <input class="picture" type="file" accept="image/png,image/jpeg,image/webp" hidden>
+    <div class="cover-crop"></div><button class="cover-confirm">确认</button>
+   </div>
+  </div>
+  <input class="otherImage" type="file" accept="image/*">
+ </div>
+</template>
+<script>
+'use strict';
+const spec=window.fixture||{};
+const $=s=>document.querySelector(s),rows=[];
+let forbidden=0,submits=0,selected=-1,opened=0;
+function activate(index){
+ selected=index;
+ for(const r of rows)r.node.classList.toggle('task-selected',r===rows[index]);
+ $('main').replaceChildren(rows[index].form);
+}
+function tiny(color){
+ const v=document.createElement('canvas'),ctx=v.getContext('2d');
+ v.width=32;v.height=18;ctx.fillStyle=color;ctx.fillRect(0,0,32,18);
+ return v.toDataURL('image/png');
+}
+function image(url){
+ const n=new Image();n.src=url;return n;
+}
+function attach(ev){
+ const file=ev.target.files[0],index=rows.length;
+ const node=document.createElement('div');node.className='task';
+ node.innerHTML='<span class="task-title-text"></span><div class="task-status task-status-success"><span class="text">上传完成</span></div>';
+ const label=node.querySelector('.task-title-text');label.innerText=file.name;
+ const form=$('#form').content.firstElementChild.cloneNode(true),q=s=>form.querySelector(s);
+ const info={node,form,file:file.name,trusted:ev.isTrusted,cover:'',declarations:0};
+ rows.push(info);
+ node.onclick=()=>activate(index);
+ $('.task-list-content').hidden=false;
+ $('.task-list-content').insertBefore(node,$('.task-list-content-btn'));
+ $('.bcc-upload-wrapper').hidden=true;
+ const title=q('input[placeholder="请输入稿件标题"]');
+ q('.title-text').innerText=file.name;
+ title.value=file.name.replace(/\.mp4$/i,'');title.oninput=()=>label.innerText=title.value;
+ q('.select-item-cont').onclick=()=>q('.drop-list-v2-item-cont').hidden=false;
+ q('.item-cont-main').onclick=()=>{q('.select-item-cont').innerText='游戏';q('.drop-list-v2-item-cont').hidden=true};
+ function tag(name){
+  const box=document.createElement('div');box.className='label-item-v2-container';
+  box.innerHTML='<span class="label-item-v2-content"></span><svg class="close" width="12" height="12"></svg>';
+  box.querySelector('span').innerText=name;
+  box.querySelector('svg').onclick=()=>{if(!spec.fixedTags)box.remove()};
+  q('.tag-pre-wrp').append(box);
+ }
+ tag('自动推荐');
+ const tagInput=q('input[placeholder*="Enter"]');
+ tagInput.required=!!spec.requireTag;
+ tagInput.onkeydown=event=>{if(event.key==='Enter'&&tagInput.value){tag(tagInput.value);tagInput.value=''}};
+ const declaration=q('.declaration input');
+ declaration.onclick=()=>q('.options').hidden=false;
+ form.querySelectorAll('.bcc-select-option').forEach(n=>n.onclick=()=>{
+  ++info.declarations;
+  if(!spec.ignoreDeclaration)declaration.value=n.innerText;
+  q('.options').hidden=true;
+ });
+ if(spec.noDeclaration===index)q('.declaration').remove();
+ if(spec.duplicateGroup)q('.season-item').append(q('.season-item-title:nth-child(2)').cloneNode(true));
+ const season=q('.season-enter-text-default');
+ season.onclick=()=>q('.season-item').hidden=false;
+ for(const item of form.querySelectorAll('.season-item-title'))item.onclick=()=>{
+  season.className='season-enter-text-name';season.innerText=item.innerText;
+  q('.season-item').hidden=true;q('.video-season-checkbox-item').hidden=false;
+ };
+ q('.cover-edit').onclick=()=>{++opened;q('.cover-dialog').hidden=false};
+ const good=q('.recommend-item:not(.disabled)'),bad=q('.recommend-item.disabled');
+ bad.querySelector('img').src=tiny('orange');bad.onclick=()=>++forbidden;
+ if(!spec.noRecommend)good.querySelector('img').src=tiny(index?'blue':'green');
+ let candidate='';
+ good.onclick=()=>{
+  candidate='recommend';good.classList.add('selected');
+  q('.cover-crop').replaceChildren(image(good.querySelector('img').src));
+ };
+ q('.picture').onchange=e=>{
+  candidate=e.target.files[0].name;
+  info.trustedPicture=e.isTrusted;
+  q('.cover-crop').replaceChildren(image(URL.createObjectURL(e.target.files[0])));
+ };
+ if(spec.detachedCover){
+  const picker=document.createElement('button');picker.type='button';picker.innerText='上传本地图片';
+  const change=q('.picture').onchange;
+  picker.onclick=()=>{
+   const transient=document.createElement('input');transient.type='file';
+   transient.accept=spec.badCoverInput?'.mp4':'image/png,image/jpeg';transient.onchange=change;
+   transient.click();
+  };
+  q('.picture').replaceWith(picker);
+ }
+ q('.cover-confirm').onclick=()=>{
+  if(!candidate)return;
+  q('.cover-dialog').hidden=true;
+  if(!spec.ignoreCover){info.cover=candidate;q('.cover-preview').replaceChildren(image(q('.cover-crop img').src))}
+ };
+ q('.otherImage').onchange=()=>++forbidden;
+ activate(index);
+}
+$('#video').onchange=attach;
+$('.task-list-content-btn').onclick=()=>{
+ const input=document.createElement('input');input.type='file';input.accept='.mp4';input.multiple=true;
+ input.onchange=attach;input.click();
+};
+$('#part').onclick=$('#draft').onclick=()=>++forbidden;
+$('.submit-btn').onclick=()=>{
+ ++submits;
+ if(spec.noReceipt)return;
+ const note=document.createElement('div');note.className='submit-success';
+ note.innerText=rows.length===1||spec.singleReceipt?'投稿成功':'共'+rows.length+'个稿件投稿成功';
+ document.body.appendChild(note);
+};
+window.summary=()=>({forbidden,submits,selected,opened,rows:rows.map(r=>({
+ title:r.form.querySelector('input[placeholder="请输入稿件标题"]').value,
+ declaration:r.form.querySelector('.declaration input')?.value||'',
+ tags:[...r.form.querySelectorAll('.label-item-v2-content')].map(x=>x.textContent),
+ group:r.form.querySelector('.season-enter-text-name')?.textContent||'',
+ quiet:r.form.querySelector('input[type=checkbox]').checked,
+ file:r.file,cover:r.cover,trusted:r.trusted,trustedPicture:!!r.trustedPicture,declarations:r.declarations
+}))});
+</script></html>

@@ -25,23 +25,62 @@
 <script>
 const $=s=>document.querySelector(s);
 const spec=window.fixture||{};
-window.selections=0;window.forbidden=0;window.editBeforeSuccess=0;
+if(spec.disabledAfterReady){
+ // Reproduce an upload form becoming unavailable after the initial read
+ // but before the desktop host checks the element and submits a file.
+ const input=$('#video'),files=Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'files');
+ Object.defineProperty(input,'files',{configurable:true,get(){
+  queueMicrotask(()=>{input.disabled=true;delete input.files});
+  return files.get.call(input);
+ }});
+}
+window.selections=0;window.forbidden=0;window.editBeforeSuccess=0;window.completed=false;
+window.fileEvents=[];
+for(const type of ['input','change'])document.addEventListener(type,e=>{
+ if(e.target.id!=='video')return;
+ const file=e.target.files?.[0];
+ window.fileEvents.push({type,name:file?.name,size:file?.size,trusted:e.isTrusted});
+},true);
 if(spec.login){const gate=document.createElement('div');gate.innerText='扫码登录';gate.id="gate";document.body.prepend(gate)}
 if(spec.missing)document.querySelectorAll('.season-item-title')[1].innerText='IIDX 11';
 if(spec.ambiguous)$('.upload-area').append($('#video').cloneNode());
 for(const node of document.querySelectorAll('.forbidden,#text,#watermark'))node.addEventListener('click',()=>++window.forbidden);
 function complete(){
- $('#tasks').innerHTML='<div class="task-status task-status-success task-status-selected"><span class="text">上传完成</span></div><div class="file-item-content-status-text"><span class="success">上传完成</span></div>';
+ window.completed=true;
+ if(spec.fileOnly){
+  const node=$('.file-item-content-status-text');
+  node.innerHTML='<span class="success">上传完成</span>';
+  return;
+ }
+ $('#tasks').innerHTML='<div class="task-status task-status-success task-status-selected"><span class="text">上传完成</span></div><div class="file-item"><div class="file-item-content"><span class="file-item-content-name"></span><div class="file-item-content-status-text"><span class="success">上传完成</span></div></div></div>';
+ $('.file-item-content-name').innerText=$('#video').files[0].name;
 }
 $('#video').onchange=()=>{
  ++window.selections;
+ if(spec.noStatus)return;
  $('#fields').hidden=false;$('.upload-area').hidden=true;
  $('#title').value=$('#video').files[0].name.replace(/\.mp4$/,'');
+ if(spec.fileOnly){
+  $('#tasks').innerHTML='<div class="file-item"><div class="file-item-content"><span class="file-item-content-name"></span><div class="file-item-content-status-text"><span>上传中 100%</span></div></div></div>';
+  $('.file-item-content-name').innerText=$('#video').files[0].name;
+  if(spec.wrong){
+   $('.file-item-content-name').innerText='别的投稿.mp4';
+   $('#title').value='别的投稿';
+  }
+  if(spec.fail){
+   $('.file-item-content-status-text').innerHTML='<span class="error">上传失败</span>';
+   return;
+  }
+  if(spec.multiple)$('#tasks').append($('.file-item').cloneNode(true));
+  if(spec.replaceInput)$('#video').replaceWith($('#video').cloneNode());
+  if(!spec.hold)setTimeout(complete,spec.delay??125);
+  return;
+ }
  $('#tasks').innerHTML='<div class="task-status task-status-pending task-status-selected"><span class="text">上传中...</span> 100%</div>';
  if(spec.fail){$('#tasks').innerHTML='<div class="task-status task-status-error"><span class="text">上传失败</span></div>';return}
  if(!spec.hold)setTimeout(complete,spec.delay??125);
 };
-$('#fields').addEventListener('input',()=>{if(!$('.task-status-success'))++window.editBeforeSuccess});
+for(const type of ['input','change','click'])$('#fields').addEventListener(type,()=>{if(!window.completed)++window.editBeforeSuccess});
 $('.select-item-cont').onclick=()=>$('.drop-list-v2-item-cont').hidden=false;
 for(const choice of document.querySelectorAll('.item-cont-main'))choice.onclick=()=>{
  $('.select-item-cont').innerText=choice.innerText;$('.drop-list-v2-item-cont').hidden=true;

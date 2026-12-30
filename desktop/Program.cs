@@ -9,6 +9,10 @@ using System.Web.Script.Serialization;
 using Microsoft.Web.WebView2.Core;
 using Microsoft.Web.WebView2.WinForms;
 using System.Runtime.InteropServices;
+[assembly: System.Reflection.AssemblyTitle("IIDX 白灯录像助手")]
+[assembly: System.Reflection.AssemblyVersion("1.3.0.2")]
+[assembly: System.Reflection.AssemblyFileVersion("1.3.0.2")]
+[assembly: System.Reflection.AssemblyInformationalVersion("1.3.0-beta.2")]
 
 namespace IIDX {
  using Map=Dictionary<string,object>;
@@ -50,6 +54,15 @@ namespace IIDX {
    w.LaunchingExternalUriScheme+=(o,e)=>{e.Cancel=true;};
   }
   [DllImport("user32.dll")] static extern bool SetProcessDpiAwarenessContext(IntPtr value);
+  static void Writable(string folder,string label){
+   try{
+    Directory.CreateDirectory(folder);
+    string probe=Path.Combine(folder,".iidx-write-"+Guid.NewGuid().ToString("N"));
+    using(var f=new FileStream(probe,FileMode.CreateNew,FileAccess.Write,FileShare.None,512,FileOptions.DeleteOnClose))f.WriteByte(1);
+   }catch(Exception e){
+    throw new IOException(label+"不可写，请先关闭正在使用该目录的程序，检查权限及磁盘空间。\r\n"+folder,e);
+   }
+  }
   [STAThread]
   static void Main(string[] args){
    Smoke=Array.IndexOf(args,"--self-test")>=0;
@@ -63,19 +76,23 @@ namespace IIDX {
     Data=Path.Combine(Home,"fixture-"+Guid.NewGuid().ToString("N").Substring(0,8));
     Profiles=Path.Combine(Data,"profile");
 #endif
-    Directory.CreateDirectory(Data);Directory.CreateDirectory(Profiles);
     Icon=Icon.ExtractAssociatedIcon(Application.ExecutablePath);
     bool first;
-    using(var mutex=new Mutex(true,Smoke?"Local\\IIDXWhite.test."+Guid.NewGuid().ToString("N"):"Local\\IIDXWhite.Studio.34",out first)){
+    bool isolated=Smoke;
+#if IIDX_FIXTURE
+    isolated=true;
+#endif
+    using(var mutex=new Mutex(true,isolated?"Local\\IIDXWhite.test."+Guid.NewGuid().ToString("N"):"Local\\IIDXWhite.Studio.34",out first)){
      if(!first){MessageBox.Show("助手已经在运行，请切换到已打开的窗口。",Caption);return;}
-     try{
-      if(String.IsNullOrEmpty(CoreWebView2Environment.GetAvailableBrowserVersionString()))throw new Exception();
-     }catch{
-      Fail("缺少 Microsoft Edge WebView2 运行时。请先安装 WebView2 Evergreen x64，再启动助手。");return;
+     Writable(Data,"本地数据目录");
+     Writable(Profiles,"界面运行目录");
+     if(!RuntimeInstaller.Present()){
+      if(isolated){Fail("缺少 Microsoft Edge WebView2 运行时。隔离测试不会安装系统组件。");return;}
+      using(var setup=new RuntimeInstaller(Home,Icon))if(setup.ShowDialog()!=DialogResult.OK)return;
      }
      Application.Run(new Studio());
     }
-   }catch(Exception e){Fail("启动失败，请检查程序所在目录是否可写。\r\n"+e.Message);}
+   }catch(Exception e){Fail("启动失败。\r\n"+e.Message);}
   }
  }
 }

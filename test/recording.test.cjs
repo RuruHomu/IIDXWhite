@@ -6,11 +6,12 @@ const {EventEmitter}=require('node:events');
 function mockOBS(){
  const socket=Object.assign(new EventEmitter(),{
   calls:[],active:false,
-  async connect(){},
-  async disconnect(){this.emit('ConnectionClosed')},
+  async connect(url){this.url=url;if(this.connectError)throw this.connectError},
+  async disconnect(){this.disconnects=(this.disconnects||0)+1;this.emit('ConnectionClosed')},
   async call(name){
    this.calls.push(name);
    if(this.pending===name)return new Promise(()=>{});
+   if(name==='GetVersion')return {obsVersion:'32.0.0'};
    if(name==='GetRecordStatus')return {outputActive:this.active};
    if(name==='StartRecord'){this.active=true;return {}}
    if(name==='StopRecord'){
@@ -122,4 +123,52 @@ test('OBS pre-launch black cannot be counted as the start of a partial song',()=
   assert.equal(valid.ok,true);
   assert.equal(valid.edit.warning,'');
  }
+});
+
+test('U8 connection check is read-only, disconnects and never takes over a recording',async()=>{
+ for(const active of [true,false]){
+   const {rec,socket,logs}=mockOBS();
+   socket.active=active;
+   const secret='local-probe-only';
+   assert.deepEqual(await rec.check({password:secret}),{ok:true,version:'32.0.0',active});
+   assert.equal(socket.url,'ws://127.0.0.1:44656');
+   assert.deepEqual(socket.calls,['GetVersion','GetRecordStatus']);
+   assert.equal(socket.disconnects,1);
+   assert.equal(socket.active,active);
+   assert.equal(socket.listenerCount('ConnectionClosed'),0);
+   assert.equal(rec.active,false);
+   assert.equal(rec.session,null);
+   assert.ok(!JSON.stringify(logs).includes(secret));
+   if(active){
+     await assert.rejects(rec.start({}),/已有录制/);
+     assert.equal(socket.active,true);
+     assert.deepEqual(socket.calls,['GetVersion','GetRecordStatus','GetRecordStatus']);
+   }
+ }
+});
+test('U8 password, refusal and timeout each yield localised guidance without leaking a secret',async()=>{
+ for(const [error,pattern] of [
+    [Object.assign(Error('bad authentication'),{code:4009}),/密码.*工具.*显示连接信息/],
+    [Error('ECONNREFUSED'),/工具.*WebSocket.*44656/],
+    [null,/工具.*WebSocket.*44656/]
+ ]){
+    const {rec,socket,logs}=mockOBS();
+    const secret='sample-for-error-only';
+    if(error)socket.connectError=error;else socket.pending='GetVersion';
+    await assert.rejects(rec.check({password:secret}),err=>pattern.test(err.message)&&!err.message.includes(secret));
+    assert.equal(socket.disconnects,1);
+    assert.equal(rec.session,null);
+    assert.ok(socket.calls.every(name=>name==='GetVersion'));
+    assert.ok(!JSON.stringify(logs).includes(secret));
+ }
+});
+test('U8 connection check during an owned recording is rejected without disrupting the session',async()=>{
+ const {rec,socket}=mockOBS();
+ await rec.start({});
+ const before=[...socket.calls];
+ await assert.rejects(rec.check({}),/正在录制/);
+ assert.deepEqual(socket.calls,before);
+ assert.equal(rec.active,true);
+ assert.equal(socket.active,true);
+ assert.equal(await rec.stop(),'D:/session.mp4');
 });

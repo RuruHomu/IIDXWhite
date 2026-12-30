@@ -1,316 +1,2223 @@
-<!DOCTYPE html><html lang="zh"><meta charset="utf-8"><title>白灯录像助手</title>
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>IIDX 白灯录像助手</title>
 <style>
-*{box-sizing:border-box}body{background:#10141e;color:#ebf4ff;font:15px/1.6 "Microsoft YaHei",system-ui;margin:24px auto;padding:0 16px;max-width:1150px}header,nav,.bar{display:flex;align-items:center;gap:10px;flex-wrap:wrap}header{justify-content:space-between}h1{margin:0;font-size:26px}small,p,#status{color:#a5b5ce}nav{margin:22px 0}section,dialog{background:#192131;color:inherit;border:1px solid #2b374a;padding:20px;border-radius:14px;margin-bottom:16px}
-button,input,textarea,select{border:1px solid #384762;background:#111827;color:inherit;font:inherit;border-radius:7px;padding:7px 12px;max-width:100%}button{cursor:pointer}button:hover{border-color:#79e5d2}button.on,.main{background:#74e4ce;color:#0b222c;font-weight:bold}textarea,canvas{display:block;width:100%;margin:12px 0}canvas{background:#070b12;cursor:crosshair;touch-action:none}input[type=number]{width:110px}pre{white-space:pre-wrap;overflow:auto;max-height:155px;font:13px/1.6 Consolas,monospace;color:#b2c6e2}dialog{width:800px;margin:auto;max-height:94vh;overflow:auto}dialog::backdrop{background:#050811c9}#pic{width:100%}article{padding:12px 0;border-bottom:1px solid #344157;display:flex;gap:10px;align-items:center;flex-wrap:wrap}article b{flex:1}label{display:inline-block}strong{color:#7de9d4}#err{color:#ffba83}h2{font-size:18px;margin:0 0 12px}#results{max-height:550px;overflow:auto}#sel{width:100%;margin:8px 0}
-#pic{display:block;aspect-ratio:16/9;object-fit:contain;background:#06090d;border-radius:8px}
-#timing{margin:12px 0}#timing button{font-size:14px;padding:5px 12px}
-#pictureTime{margin-left:auto;font-variant-numeric:tabular-nums}
-#editor .bar h2{margin:0;flex:1}
-#editor .bar:first-child{margin-bottom:14px}
-#editor input[type=number]{width:154px;font-variant-numeric:tabular-nums}
-#cutNote{color:#ffcc90}#source,#cutNote{margin:8px 0;overflow-wrap:anywhere}
-#editor p{font-size:14px}
-article small{flex-basis:100%}
-#recordFile{display:block;overflow-wrap:anywhere}
-#recordState.warning{color:#ffbf83}
-button:disabled{opacity:.55;cursor:default}
+:root {
+ color-scheme:dark;
+ --base:#0e101b; --side:#131521; --panel:#191c2b; --raised:#222638;
+ --line:#2e3348; --edge:#3a4057; --text:#f0f2fc; --soft:#b8bfd6; --muted:#9fa7c0;
+ --mint:#71ebd1; --mint-deep:#143b3b; --lilac:#baa9ff; --pink:#ff9cb6; --warn:#ffc580;
+ --column:clamp(196px,18.2vw,234px); --gutter:clamp(24px,3.8vw,58px); --pad:clamp(18px,2.3vw,30px);
+ font:14px/1.57 "Microsoft YaHei UI","Microsoft YaHei",system-ui,sans-serif;
+}
+* {box-sizing:border-box}
+[hidden] {display:none!important}
+body,h1,h2,h3,p,pre,ul,ol {margin:0}
+body {background:var(--base);color:var(--text);font-variant-numeric:tabular-nums;-webkit-font-smoothing:antialiased}
+body:has(dialog[open]) {overflow:hidden}
+::selection {background:#275d61;color:white}
+::-webkit-scrollbar {width:9px;height:9px}
+::-webkit-scrollbar-thumb {background:#424961;border-radius:10px;border:2px solid transparent;background-clip:padding-box}
+::-webkit-scrollbar-corner {background:transparent}
+h1,h2,h3,b,strong {font-weight:600;color:var(--text)}
+h1 {font-size:clamp(24px,2.2vw,30px);line-height:1.36;letter-spacing:.025em}
+h2 {font-size:17px;line-height:1.5}
+h3 {font-size:15px;line-height:1.5}
+small,.small {font-size:13px;line-height:1.55;color:var(--muted)}
+p {color:var(--soft);overflow-wrap:anywhere}
+b,button,.num {font-variant-numeric:tabular-nums}
+button,input,select,textarea {color:inherit;font:inherit;max-width:100%;min-width:0;border-radius:9px;border:1px solid var(--edge)}
+button,summary,select,label[for],input:is([type=range],[type=checkbox]) {cursor:pointer}
+button, .action, .icon-button {display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:39px;line-height:1.4;padding:8px 15px;background:var(--raised);white-space:nowrap;font-weight:500;transition:background .14s ease,border-color .14s ease,color .14s ease}
+button:hover:not(:disabled) {background:#2c3249;border-color:#596282}
+button:active:not(:disabled) {background:#353950}
+button:disabled,select:disabled {cursor:default;opacity:.48}
+:focus-visible {outline:2px solid var(--mint);outline-offset:3px}
+button.main {font-weight:700;background:var(--mint);color:#0b2528;border-color:transparent;box-shadow:0 3px 14px #39daba11}
+button.main:hover:not(:disabled) {background:#94f5df;border-color:transparent}
+button.main:active:not(:disabled) {background:#4fd4ba}
+button.cta {min-height:46px;padding:11px 25px;font-size:15px;letter-spacing:.04em;border-radius:11px}
+button.ghost,button.icon-button,button.link {background:none;border-color:transparent}
+button.ghost,button.icon-button {color:var(--soft)}
+button.ghost:hover:not(:disabled),button.icon-button:hover:not(:disabled) {color:white;background:#ffffff0c;border-color:transparent}
+button.link {color:var(--mint);padding:4px;min-height:30px}
+button.link:hover:not(:disabled) {background:none;border-color:transparent;color:white;text-decoration:underline;text-underline-offset:4px}
+button.icon-button {padding:4px;min-height:32px;min-width:32px}
+button.danger {color:#ffacb9;border-color:#68404c;background:#362431}
+button.danger:hover:not(:disabled) {background:#4c2938;border-color:#955066}
+button.s {min-height:33px;padding:6px 11px;font-size:13px}
+button.help {padding:0;margin:0;min-width:23px;min-height:23px;width:23px;height:23px;flex:none;border-radius:50%;border:0;background:none;color:#a1aac8;font-size:14px;font-family:"Segoe UI",sans-serif;font-weight:600}
+button.help::before {display:grid;place-items:center;content:'?';line-height:1;border:1.5px solid currentColor;width:17px;height:17px;border-radius:50%;font-size:12px}
+button.help:hover:not(:disabled),button.help:focus-visible {color:var(--mint);background:#72ead116}
+.ico {width:19px;height:19px;display:block;flex:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round;fill:none}
+input,textarea,select {width:100%;background:#111523;outline-offset:1px;padding:9px 12px;color:var(--text)}
+input::placeholder,textarea::placeholder {color:#8d96b2}
+input:focus,textarea:focus,select:focus {border-color:var(--mint)}
+input[type=date] {width:155px;min-height:37px;padding:5px 9px}
+input[type=range] {border:0;padding:0}
+input[type=checkbox],input[type=range] {accent-color:var(--mint)}
+input[type=number] {width:105px}
+textarea {resize:vertical;display:block;line-height:1.8}
+select {width:auto;max-width:100%}
+:disabled {cursor:default}
+.row,.bar,.between,.stack {display:flex;gap:12px;min-width:0;align-items:center}
+.between {justify-content:space-between}
+.bar {flex-wrap:wrap}
+.stack {flex-direction:column;align-items:stretch}
+.fill {flex:1;min-width:0}
+.tiny {gap:6px}
+.muted {color:var(--muted)}
+.pink {color:var(--pink)}
+.mint,.ok {color:var(--mint)}
+.warn,.warning {color:var(--warn)}
+.error {color:#ffadba}
+.ellipsis {overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.wrap {overflow-wrap:anywhere}
+.rule {border-top:1px solid var(--line)}
+aside {
+ display:flex;flex-direction:column;gap:28px;
+ background:var(--side);border-right:1px solid #232639;position:fixed;
+ inset:0 auto 0 0;width:var(--column);padding:29px 14px 18px;overflow:auto
+}
+.brand {display:flex;align-items:center;gap:11px;margin:0 4px}
+.brand-mark {position:relative;width:clamp(40px,4vw,50px);aspect-ratio:1;flex:none;border-radius:15px;display:grid;place-items:center;color:var(--mint);background:linear-gradient(135deg,#2b2549,#1b3852);overflow:hidden}
+.brand-mark .ico {width:30px;height:30px}
+.brand-mark img {width:100%;height:100%;object-fit:contain;position:absolute;inset:0}
+.brand-name {display:block;white-space:nowrap;line-height:1.45;letter-spacing:.02em;font-size:clamp(16px,1.36vw,18px)}
+.brand-id {display:block;color:var(--mint);font:800 italic 13px/1.3 "Segoe UI",sans-serif;letter-spacing:1px}
+#nav {display:flex;flex:1;flex-direction:column;gap:5px}
+#nav button {position:relative;justify-content:flex-start;gap:13px;border:0;font-size:15px;color:var(--soft);background:transparent;min-height:46px;padding-inline:16px;border-radius:11px}
+#nav button:hover {background:#222638;color:white}
+#nav button.on {background:#1d383d;color:var(--mint);font-weight:600}
+#nav button .ico {width:20px;height:20px}
+#nav button .badge {margin-left:auto;min-width:22px;text-align:center;line-height:22px;background:#ffffff10;padding-inline:6px;border-radius:7px;color:inherit;font:600 12px/22px "Segoe UI",sans-serif}
+#nav button[data-tab="曲库与灯表"] {margin-top:25px}
+#nav button[data-tab="曲库与灯表"]::before {position:absolute;left:14px;right:14px;top:-15px;height:1px;background:#2a2e43;content:""}
+#nav button[data-tab="设置"] {margin-top:auto}
+#status {display:flex;justify-content:flex-start;min-height:32px;padding:7px 15px;white-space:normal;gap:10px;font-size:12px;color:#a9b2ce;background:transparent;border-color:transparent;overflow-wrap:anywhere}
+#status:disabled {opacity:1}
+#status.active {background:#26253c;color:var(--lilac)}
+#status.recording {background:#38222e;color:var(--pink)}
+.led {display:inline-block;width:7px;height:7px;background:var(--mint);border-radius:100%;box-shadow:0 0 0 4px #75f6d110;flex:none}
+.active .led,.recording .led,.error .led {background:currentColor;box-shadow:0 0 0 4px #ffffff0a}
+main {margin-left:var(--column);min-height:100vh;padding:clamp(30px,4.8vh,56px) var(--gutter)}
+main>section {width:100%;max-width:1050px;margin-inline:auto}
+.head {display:flex;justify-content:space-between;align-items:center;gap:14px;flex-wrap:wrap;margin-bottom:26px}
+.head h1 {display:flex;align-items:center;gap:9px}
+.head>div:first-child {flex:1;min-width:min(230px,100%)}
+.head p {margin-top:6px;color:var(--muted);font-size:14px}
+.head .folder {background:transparent;border-color:#393e57;color:#d8dded}
+.panel {border:1px solid var(--line);background:var(--panel);border-radius:19px;box-shadow:0 8px 25px #04061116;min-width:0}
+.panel+.panel,section>.panel+details,main .space {margin-top:18px}
+.pad {padding:var(--pad)}
+.panel-title {display:flex;align-items:center;gap:9px;flex-wrap:wrap}
+.panel-title>.ico {color:var(--lilac)}
+.panel-title h2 {margin-right:auto}
+.panel-title>small {font-size:13px}
+.panel-title+.body {margin-top:18px}
+.section-row {padding:18px var(--pad)}
+.section-row+.section-row {border-top:1px solid var(--line)}
+.section-row p {margin-top:5px;font-size:13px}
+.bottom {display:flex;justify-content:space-between;align-items:center;padding:19px var(--pad);gap:14px;flex-wrap:wrap;border-top:1px solid var(--line);background:#ffffff02;border-radius:0 0 19px 19px}
+#pickArea {isolation:isolate;position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:9px;padding:20px 12px;min-height:clamp(223px,31.6vh,344px);border:1px dashed #505576;border-radius:15px;background:radial-gradient(ellipse 290px 200px at 50% 32%,#48379030,transparent),#141727;overflow:hidden}
+#pickArea::before {pointer-events:none;content:"";position:absolute;inset:0;z-index:-1;background-image:radial-gradient(#ab9fe927 1px,transparent 1.2px);background-size:18px 18px;mask-image:linear-gradient(95deg,#000,transparent 48%,transparent 52%,#000)}
+#pickArea>.help {position:absolute;top:15px;right:15px}
+.picture {display:block;width:clamp(138px,19vh,184px);height:auto}
+#pickFiles {background:var(--mint);color:#11282e;border-color:transparent;font-weight:700;padding:10px 23px;min-height:43px;font-size:15px}
+#pickFiles:not(:disabled):hover {background:#99f8e2}
+#scan.empty-scan {background:#2c3248;color:#b7c0d9;border-color:#3a4157;box-shadow:none;opacity:.8}
+#manualFiles {color:#c6ceea}
+#pickArea small {text-align:center;margin-top:2px}
+#filesTitle {margin-bottom:14px}
+#files {min-height:97px;font-size:14px}
+#fileList {list-style:none;padding:0;overflow:auto;max-height:clamp(155px,30vh,328px);scrollbar-gutter:stable}
+#fileList li {padding:12px 2px;display:flex;align-items:center;gap:11px}
+#fileList li+li {border-top:1px solid var(--line)}
+#fileList .idx {width:31px;height:31px;border-radius:9px;display:grid;place-items:center;background:#2f2b4c;color:#c6b8ff;font-size:13px;flex:none}
+#fileList li small,#fileList li b {display:block}
+#fileList li small {margin-top:2px;direction:rtl;text-align:left;unicode-bidi:plaintext}
+#fileList .icon-button {min-width:28px;width:30px}
+#fileList .icon-button .ico {width:16px;height:16px}
+#fileList .icon-button:disabled {opacity:.25}
+#fileList .move {gap:1px}
+#manualBox .bar,.drop-note {margin-top:10px}
+#dayBtn {font-size:13px;padding:7px 5px}
+.post-wrap {margin:0 var(--pad)}
+#publishing {padding:17px 0 19px}
+#autoBox,#postHeading {display:inline-flex;gap:11px;align-items:center;min-height:40px;cursor:pointer;font-weight:500}
+#autoBox:has(:disabled) {cursor:default}
+#autoBox .ico,#postHeading .ico {color:var(--pink);width:22px;height:22px}
+#auto {appearance:none;position:relative;height:22px;width:39px;flex:none;padding:0;margin:0;background:#464c65;border:none;border-radius:22px;transition:background .12s}
+#auto::before {content:'';display:block;position:absolute;left:3px;top:3px;width:16px;height:16px;background:#f8faff;border-radius:50%;transition:all .12s}
+#auto:checked {background:var(--mint)}
+#auto:checked::before {transform:translateX(17px);background:#113738}
+#auto:disabled {opacity:.64}
+#login {min-height:34px;color:var(--pink);background:#342232;border-color:#58344c;font-size:13px}
+#login:hover:not(:disabled) {border-color:#94526e;background:#44283e}
+#login.ready {background:none;border-color:var(--line);color:#c1c9df}
+#auth {font-size:13px}
+#deliveryHint {display:block;margin-top:7px}
+#localOnly {display:flex;align-items:center;gap:8px;color:var(--muted);padding:0 0 18px;font-size:13px}
+.queue-bar {border-top:1px solid var(--line);padding:13px 0}
+.queue-bar small {font-size:13px}
+.bottom-note {display:flex;gap:7px;align-items:flex-start;margin:18px 4px 0;color:var(--muted);font-size:13px}
+.bottom-note .ico {width:16px;height:16px;margin-top:2px}
+#loginPrompt {max-width:50ch}
+#progress {padding:var(--pad);margin-bottom:18px;scroll-margin:15px}
+#progress .panel-title {margin-bottom:10px}
+#progressPct {color:var(--mint);font:600 18px/1.2 "Segoe UI",system-ui,sans-serif}
+.progress-track {display:block;width:100%;position:relative;height:8px;border-radius:99px;background:#33394d;overflow:hidden;margin-block:13px}
+.progress-fill {height:100%;border-radius:inherit;background:linear-gradient(90deg,#8b85f5,#73ead2);transition:width .36s ease}
+.progress-track.pending .progress-fill {width:36%!important;animation:slide 1.35s ease-in-out infinite}
+.progress-track.stopped .progress-fill {background:var(--warn)}
+@keyframes slide {0%{transform:translateX(-100%)}100%{transform:translateX(305%)}}
+#progressTitle {font-size:16px}
+#progressMessage {font-size:13px}
+#progressFile {max-width:100%;display:block;margin-bottom:7px}
+#progressSummary {color:var(--text);font-weight:500}
+#progress .actions {margin-top:12px}
+#cancel {color:var(--pink)}
+#progressDetails,#all {margin-top:14px}
+#progressDetails>div {max-height:200px;overflow:auto}
+.guide {border:1px solid #403b61;background:linear-gradient(100deg,#282440,#202337);padding:15px 17px;border-radius:13px;margin-bottom:24px}
+.guide b {color:#e3e0ff}
+.guide p {font-size:13px;margin-top:6px;color:#c8c8e1}
+.guide .ico {color:var(--lilac)}
+.guide .menu-trail {display:flex;align-items:center;flex-wrap:wrap;gap:4px 8px}
+.guide .menu-trail strong {font-weight:600;color:#dfd6ff}
+.controls {display:grid;gap:18px;grid-template-columns:1.1fr .9fr}
+.input-label {display:flex;align-items:center;gap:6px;font-weight:600;margin-bottom:8px}
+.controls .input-label {min-height:23px}
+.controls input,.controls button:not(.help) {min-height:42px}
+#obsFeedback,#recordFile {display:block;margin-top:9px;overflow-wrap:anywhere}
+#obsFeedback:empty,#recordFile:empty {display:none}
+#recordState {display:block;font-weight:500;color:var(--soft);overflow-wrap:anywhere}
+#recordState.live {color:var(--mint)}
+#recordState.warning {color:var(--warn)}
+.rec-details {gap:5px}
+#end {background:#e87793;color:#230710}
+#end:hover {background:#f990aa}
+#begin .ico {width:17px;height:17px}
+.rec-tag {display:block;margin-top:3px}
+#opError {margin-bottom:15px}
+#opError:empty {display:none}
+#err:not(:empty),.alert {border-radius:11px;background:#35252c;border:1px solid #794451;color:#ffbfcc;overflow-wrap:anywhere;padding:13px 16px;margin:0 0 18px}
+#err .icon-button {margin-left:8px}
+#err .fill {white-space:pre-wrap}
+#err:not(:empty) {display:flex;align-items:center}
+#err:empty {display:none}
+#toast {position:fixed;bottom:20px;right:21px;z-index:4;max-width:min(440px,92vw);box-shadow:0 7px 30px #06071166;display:flex;gap:10px;align-items:center;border:1px solid #3e6366;border-radius:12px;padding:10px 12px 10px 16px;background:#1a3339;color:#baf9ee;font-size:14px;overflow-wrap:anywhere}
+#toast .ico {color:var(--mint)}
+#toastText {flex:1;min-width:0}
+.summary-head {display:flex;align-items:center;flex-wrap:wrap;gap:10px}
+.summary-head .fill {min-width:130px}
+#selectionScope {display:block;margin-top:2px}
+#selectionTools,.clear-tools {max-width:100%;gap:6px}
+#selectAllLabel {display:flex;align-items:center;gap:7px;min-height:33px;padding-right:5px;font-size:13px;white-space:nowrap}
+#selectAllLabel:has(:disabled) {opacity:.5;cursor:default}
+#selectAllClips,#results .clip-choice {width:17px;height:17px;margin:0;padding:0;flex:none}
+#results .clip-choice:disabled {opacity:.38;cursor:default}
+#results article:has(.clip-choice:checked) .info b {color:var(--mint)}
+#results {padding:0 var(--pad)}
+#results article {display:flex;flex-wrap:wrap;align-items:center;gap:10px;padding:16px 0;border-top:1px solid var(--line)}
+#results article .info {flex:1;min-width:min(100%,175px)}
+#results article b {display:block;overflow-wrap:anywhere;line-height:1.5}
+#results article small {display:block;margin-top:3px}
+#results article .row-note {flex-basis:100%;overflow-wrap:anywhere}
+#results article .row-actions {justify-content:flex-end;gap:7px}
+#results article .row-actions button {font-size:13px;padding:6px 11px;min-height:33px}
+.pill {display:inline-block;padding:4px 8px;white-space:nowrap;line-height:1.4;border-radius:7px;font-size:12px;color:#d6d7ee;background:#2b3249}
+.pill.good {background:#184141;color:#82efd5}
+.pill.alarm {background:#453626;color:#ffcb91}
+.pill.lamp-2 {background:#373053;color:#d1c4ff}
+.pill.lamp-3 {background:#362b47;color:var(--pink)}
+.pill.lamp-1 {color:#f6f6ff;background:#393d54}
+#skipped {max-height:380px;overflow:auto}
+#all {margin-inline:var(--pad);border-top:1px solid var(--line);padding-bottom:7px}
+#all summary {padding:15px 0}
+details,summary {color:inherit}
+summary {list-style:none;display:flex;align-items:center;gap:10px;font-size:14px;font-weight:500;color:var(--soft)}
+summary::-webkit-details-marker {display:none}
+summary:hover {color:var(--text)}
+summary .arrow {margin-left:auto;transition:transform .15s ease}
+details[open]>summary .arrow {transform:rotate(180deg)}
+.reason {display:flex;align-items:flex-start;flex-wrap:wrap;gap:6px 17px;padding:11px 0;border-top:1px solid var(--line);font-size:13px}
+.reason .by {color:var(--muted);overflow-wrap:anywhere;max-width:100%;min-width:140px;flex:1}
+.reason p {flex:1;min-width:min(100%,180px)}
+.empty {padding:37px 12px 44px;text-align:center;color:var(--muted)}
+.empty .ico {height:30px;width:30px;margin:0 auto 13px;color:var(--lilac)}
+.empty b {font-size:16px}
+.empty p {font-size:13px;margin-top:7px}
+.empty button {margin-top:16px}
+#sourceStatus {font-size:13px;color:var(--soft);padding:16px var(--pad) 0;overflow-wrap:anywhere}
+#sourceStatus small {display:block;margin-top:4px}
+#library td:first-child {max-width:clamp(220px,30vw,530px);white-space:normal;overflow-wrap:anywhere}
+#library td:first-child small {display:block}
+#manualResult {overflow-wrap:anywhere}
+.lookup {display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:var(--pad)}
+.lookup .search-wrap {position:relative;flex:1;min-width:min(200px,100%)}
+.search-wrap .ico {position:absolute;top:50%;transform:translateY(-50%);left:12px;color:var(--muted)}
+.search-wrap input {padding-left:40px}
+.scroll-x {overflow:auto}
+table {border-collapse:collapse;text-align:left;width:100%;white-space:nowrap}
+td,th {border-block-start:1px solid var(--line);padding:12px 15px}
+td {font-size:14px;font-variant-numeric:tabular-nums;color:var(--soft)}
+th {font-size:13px;font-weight:500;color:var(--muted);background:#171a29}
+th:first-child,td:first-child {padding-left:var(--pad)}
+th:last-child,td:last-child {padding-right:var(--pad)}
+td:first-child {color:var(--text)}
+tbody tr:hover {background:#ffffff03}
+td:first-child>span {display:block;white-space:normal;overflow-wrap:anywhere;min-width:110px;font-weight:500}
+td:first-child>small {font-size:12px;display:block;white-space:normal;overflow-wrap:anywhere}
+.pager {border-top:1px solid var(--line);padding:12px var(--pad);display:flex;align-items:center;gap:9px;font-size:13px;color:var(--muted)}
+.pager span {margin-right:auto}
+#daily th:not(:first-child),#daily td:not(:first-child) {text-align:right}
+#daily td:first-child {font-weight:600}
+#daily .scroll-x {border-radius:18px}
+#advanced>summary {padding:20px var(--pad);color:var(--text);font-size:16px;font-weight:600}
+#advanced>summary .ico:first-child {color:var(--lilac)}
+#advanced>details {border-top:1px solid var(--line)}
+#advanced>details>summary {padding:17px var(--pad)}
+#advanced>details>summary b {font-size:15px}
+#advanced>details>summary small {display:block;margin-top:2px}
+#advanced>details>.inner {padding:0 var(--pad) var(--pad)}
+#logs {color:#c2cbe1;background:#101423;border-radius:13px;padding:15px 17px;max-height:310px;overflow:auto;white-space:pre-wrap;font:13px/1.8 Consolas,"Microsoft YaHei",monospace;overflow-wrap:anywhere}
+#areas {overflow-wrap:anywhere}
+#cv {display:block;background:#090a11;width:100%;aspect-ratio:16/9;touch-action:none;cursor:crosshair;border-radius:10px}
+#cvWrap {position:relative}
+#cvPlaceholder {position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:13px;pointer-events:none;color:var(--muted)}
+dialog {position:fixed;inset:0;width:min(490px,93vw);margin:auto;padding:24px;border:1px solid #414660;border-radius:19px;color:var(--text);background:#1b1f30;box-shadow:0 12px 80px #040514a8;max-height:90vh;overflow:auto}
+dialog::backdrop {background:#040512b5;backdrop-filter:blur(3px)}
+dialog h2 {font-size:18px}
+dialog header {margin-bottom:16px}
+dialog footer {display:flex;justify-content:flex-end;gap:12px;margin-top:22px}
+dialog p {white-space:pre-line;line-height:1.85;color:#c8cfe6}
+dialog p+p {margin-top:11px}
+#confirmItems {margin-top:12px;padding:9px 14px 9px 37px;background:#111421;border-radius:10px;max-height:min(28vh,240px);overflow:auto;color:var(--soft);font-size:13px}
+#confirmItems li {padding:4px 0;overflow-wrap:anywhere}
+#confirmItems li::marker {color:var(--muted)}
+#releaseDialog {width:min(620px,94vw)}
+#releaseList {max-height:60vh;overflow:auto;padding-right:8px;overscroll-behavior:contain}
+#releaseList details {border-top:1px solid var(--line);padding:12px 0}
+#releaseList summary {cursor:pointer;font-weight:600;font-size:14px;line-height:1.6}
+#releaseList details[open] summary {color:var(--mint)}
+#releaseList summary::after {content:'展开';font-size:12px;font-weight:400;color:var(--muted);margin-left:auto}
+#releaseList details[open] summary::after {content:'收起'}
+#releaseHint {display:block;margin-bottom:12px;color:var(--muted)}
+#releaseList ul {padding-left:20px;margin:6px 0 4px}
+#releaseList li {font-size:14px;margin-top:8px;line-height:1.65;color:var(--soft);overflow-wrap:anywhere}
+#helpBody ol {padding:0;list-style:none;counter-reset:help}
+#helpBody li {margin-top:14px;color:#c8cfe6;counter-increment:help;position:relative;padding-left:36px;line-height:1.76}
+#helpBody li::before {content:counter(help);position:absolute;left:0;top:1px;display:grid;place-items:center;width:23px;height:23px;color:var(--mint);background:#1b3c40;border-radius:7px;font-size:13px}
+#helpTitle {display:flex;align-items:center;gap:9px}
+#helpTitle .ico {color:var(--mint)}
+#metaDialog .label {color:var(--muted);margin-top:14px;font-size:13px;display:block}
+#metaTitle {font-size:16px;margin-top:4px}
+#metaDesc,#metaFile {white-space:pre-wrap;line-height:1.7;background:#111421;border-radius:8px;padding:12px;margin-block:8px;font-family:inherit}
+#metaFile {font-size:13px;color:var(--soft);overflow-wrap:anywhere}
+#folderPath {margin-top:14px}
+#postingDialog .between label {font-weight:600}
+#postingForm .between {margin:16px 0 7px}
+#postingForm small {font-variant-numeric:tabular-nums}
+#postingForm input {width:100%}
+#postingError:not(:empty),#postingLocked:not([hidden]) {display:block;margin-top:10px;color:var(--warn);overflow-wrap:anywhere}
+#editor {width:min(880px,94vw)}
+#editor h2 {font-size:17px;overflow-wrap:anywhere}
+#pic {width:100%;display:block;aspect-ratio:16/9;object-fit:contain;background:#090b14;border-radius:12px}
+#timing {margin-top:15px}
+#timing button.on {color:var(--mint);border-color:#467678;background:#203e46}
+#pictureTime {margin-left:auto}
+#source,#cutNote {font-size:13px;overflow-wrap:anywhere;margin-top:10px}
+#source {color:var(--muted)}
+#cutNote {color:var(--soft)}
+#selectionArea {position:relative}
+#selectionArea.busy #pic {opacity:.4}
+#selectionArea.busy::after {content:"正在读取画面…";position:absolute;inset:0;display:grid;place-items:center;background:#0b10254f;border-radius:12px}
+@media(min-width:1550px) {
+ :root {--column:240px;--pad:32px;font-size:15px}
+ aside {padding:34px 18px 22px}#nav button {min-height:50px}
+}
+@media(max-width:1000px) {
+ :root {--column:176px;--gutter:22px;--pad:18px}
+ aside {padding:24px 10px 14px}.brand {gap:7px;margin:0 1px}.brand-name {font-size:15px}.brand-mark {width:37px}
+ .bottom {padding:16px var(--pad)}
+ .head {gap:10px;margin-bottom:19px}
+ .post-wrap {margin-inline:var(--pad)}
+ .head p,.bottom-note {font-size:13px}
+ .head p {max-width:420px}
+ .controls {gap:15px}
+ .lookup {gap:8px}
+ .lookup select {padding-inline:8px}
+ th,td {padding:11px 10px}
+}
+@media(max-height:760px) {
+ aside {padding-top:22px;gap:21px}
+ #nav button {min-height:41px}
+ main {padding-block:23px}
+ .head {margin-bottom:16px}
+ .head p {margin-top:3px}
+ .pad {padding-block:17px}
+ #pickArea {min-height:193px;gap:5px;padding:13px}
+ .picture {width:125px}
+ .bottom {padding-block:13px}
+ #publishing {padding-block:12px}
+ #progress {padding-block:17px}
+ .bottom-note,.panel+.panel,main .space {margin-top:13px}
+ .guide {margin-bottom:16px;padding:12px 15px}
+}
+@media(max-width:805px) {
+ :root {--column:0px;--gutter:18px;--pad:17px}
+ aside {position:relative;width:100%;overflow:visible;display:grid;gap:10px 12px;grid-template-columns:1fr auto;padding:12px var(--gutter) 0;border-right:none;border-bottom:1px solid #2e3348}
+ .brand {grid-row:1;grid-column:1;gap:10px}
+ .brand div:last-child {display:flex;align-items:center;flex-direction:row-reverse;gap:8px}
+ .brand-mark {width:32px;border-radius:10px}
+ .brand-id {font-size:13px}
+ #status {grid-row:1;grid-column:2;justify-self:end;justify-content:flex-end;max-width:210px;padding-block:4px}
+ #nav {grid-column:1/-1;grid-row:2;overflow-x:auto;flex-direction:row;gap:2px;scrollbar-width:thin}
+ #nav button {font-size:14px;flex:1;gap:6px;padding:9px 8px;border-radius:0;justify-content:center;min-height:42px;border-bottom:2px solid transparent}
+ #nav button .ico {width:17px;height:17px}
+ #nav button .badge,#nav button[data-tab="曲库与灯表"]::before {display:none}
+ #nav button.on {border-bottom-color:var(--mint);background:transparent}
+ #nav button[data-tab] {margin:0}
+ .head {margin-bottom:15px}
+ main {padding-block:18px}
+ h1 {font-size:23px}
+ .head .folder {min-height:35px;font-size:13px}
+ #results article .row-actions {justify-content:flex-start}
+ dialog {padding:18px}
+}
+@media(max-width:650px) {
+ #nav button {font-size:13px}
+ #nav button .ico {display:none}
+ .controls {grid-template-columns:1fr}
+ .panel .auth-row {flex-wrap:wrap;gap:5px 13px}
+ .auth-row .help {margin-left:0}
+ .post-wrap #autoBox {min-height:36px}
+ #login {padding:6px 11px}
+ .head>div:first-child {min-width:100%}
+ .section-row {flex-wrap:wrap}
+ .section-row .fill {min-width:180px}
+ .section-row p {margin-right:0}
+ .bottom {gap:7px}
+ #filesTitle .small {display:none}
+ #dayBtn {font-size:12px;gap:4px}
+ .bottom button.cta {font-size:14px;min-height:40px;padding:9px 17px}
+ .row-actions {width:100%}
+ .summary-head .fill {min-width:112px}
+ #fileList .move {gap:0}
+ #fileList .icon-button {min-width:25px}
+}
+@media(max-width:440px) {
+ :root {--gutter:12px;--pad:13px}
+ #nav button {font-size:12px;padding-inline:3px;white-space:nowrap;flex:1 0 auto}
+ .head .folder {width:100%}
+ #dayBtn {font-size:12px}
+ .bottom {align-items:stretch;flex-direction:column}
+ #pickArea .row:not(.tiny) {flex-wrap:wrap;justify-content:center}
+ .rec-controls {flex-wrap:wrap}
+ .guide {padding:11px}
+ .summary-head .fill {flex-basis:100%}
+}
+@media(prefers-reduced-motion:reduce) {* {animation:none!important;transition:none!important}}
+
+.pref-tabs {display:flex;gap:22px;align-items:center;flex-wrap:wrap;border-bottom:1px solid var(--line);margin:-7px 0 18px}
+.pref-tabs button {color:var(--muted);padding:8px 2px 12px;background:none;border:0;border-bottom:2px solid transparent;border-radius:0;font-size:15px}
+.pref-tabs button:hover:not(:disabled) {color:var(--text);background:none;border-color:transparent}
+.pref-tabs button[aria-selected=true],.pref-tabs button[aria-selected=true]:hover {color:var(--mint);border-color:var(--mint)}
+.pref-fields {padding:0 var(--pad)}
+.pref-grid,.pref-step {padding:21px 0}
+.pref-fields>div+div {border-top:1px solid var(--line)}
+.pref-grid {display:grid;gap:clamp(20px,3.5vw,54px);grid-template-columns:repeat(2,minmax(0,1fr))}
+.pref-grid.modes {grid-template-columns:minmax(195px,.72fr) minmax(275px,1fr)}
+.prefs h3 {display:flex;align-items:center;gap:5px}
+.prefs small {display:block;margin-top:5px}
+.prefs .between small {margin-top:0}
+.prefs select {width:100%;margin-top:10px}
+.chips {display:grid;gap:7px;margin-top:10px;grid-template-columns:repeat(6,minmax(0,1fr))}
+.chips.two {grid-template-columns:1fr 1fr;max-width:365px}
+.capture-row {flex-wrap:wrap;padding:17px 0 18px;align-items:center}
+.capture-row .fill {min-width:min(100%,200px)}
+#captureMode {width:auto;max-width:100%}
+.chips + .chips {margin-top:7px}
+.chips label {position:relative;cursor:pointer;min-width:0}
+.chips input {position:absolute;inset:0;opacity:0;cursor:pointer;margin:0;width:100%;height:100%}
+.chips span {display:flex;align-items:center;justify-content:center;border-radius:8px;border:1px solid var(--edge);min-height:37px;background:#151927;color:var(--soft);font-weight:500}
+.chips label:hover span {border-color:var(--soft)}
+.chips input:checked+span {color:var(--mint);background:#193238;border-color:#3b8982;font-weight:600}
+.chips input:focus-visible+span {outline:2px solid var(--mint);outline-offset:2px}
+#lampIncludes,#gradeIncludes {margin:8px 0 16px}
+.pref-check {display:flex;align-items:center;gap:9px;font-weight:500}
+.pref-check input {width:16px;height:16px;padding:0;margin:0;flex:none}
+.pref-check:has(input:disabled) {cursor:default;color:var(--muted)}
+.subcheck {padding-left:25px}
+.pref-footer {display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:16px;padding:17px var(--pad);background:#151928;border-top:1px solid var(--line);border-radius:0 0 19px 19px}
+.pref-footer .fill {min-width:min(100%,190px);overflow-wrap:anywhere}
+.pref-footer b {font-size:14px}
+.pref-footer button {padding-inline:21px}
+.pref-nest {padding:15px 0 0}
+#folderChoice {margin-top:15px}
+#folderChoice h3,.pref-step:last-child h3 {margin-bottom:9px}
+#quietHint {margin-top:0}
+.push-setting {margin-top:14px}
+.prefs :is(input[role=switch]) {appearance:none;position:relative;height:23px;width:41px;flex:none;padding:0;margin:0;background:#464c65;border:none;border-radius:22px}
+.prefs input[role=switch]::before {content:'';position:absolute;left:3px;top:3px;width:17px;height:17px;background:#f8faff;border-radius:50%;transition:transform .12s}
+.prefs input[role=switch]:checked {background:var(--mint)}
+.prefs input[role=switch]:checked::before {transform:translateX(18px);background:#113738}
+#publishState.warn,#tagCount.warn,.prefs small.warn {color:var(--warn)}
+.pill.lamp--2 {color:#95ceff;background:#1e3352}
+.pill.lamp--3 {color:#aee8a1;background:#234334}
+.pill.lamp--4 {color:#ccaaff;background:#3b2a52}
+.criteria {display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.criteria button.link {padding:0;min-height:0;font-size:inherit}
+@media(max-width:865px) {
+ .pref-grid,.pref-grid.modes {grid-template-columns:minmax(0,1fr);gap:19px}
+ .pref-tabs {gap:17px}
+ .pref-grid,.pref-step {padding:17px 0}
+ .prefs .chips.two {max-width:none}
+}
+@media(max-width:430px) {
+ .pref-tabs {gap:12px}
+ .pref-tabs button {font-size:14px}
+ .chips {gap:5px}
+ .pref-footer button {width:100%}
+ #folderChoice .row,#groupChoice .row {flex-wrap:wrap}
+}
 </style>
-<style>
-:root{color-scheme:dark;--a:#79ecd2;--soft:#a9bad3;--pink:#ff9cbc}
-body{background:#0d121b;color:#edf4ff;max-width:1184px;margin:22px auto 38px;font-size:14px;letter-spacing:.08px}
-header{align-items:center;padding:1px 3px}h1{font-size:24px;line-height:1.34;font-weight:700;letter-spacing:.4px}
-.brand{display:flex;align-items:center;gap:14px}.brand small{color:var(--a);letter-spacing:2.6px;font-size:10px;font-weight:700}
-.logo{width:48px;height:48px;background:#172d35;color:var(--a);border:1px solid #2e595e;border-radius:14px;padding:8px}
-#status{font-size:13px;color:#c0f6e7;background:#152e32;border:1px solid #265053;border-radius:19px;padding:5px 14px;max-width:56%;overflow-wrap:anywhere}
-nav{margin:18px 0 15px;gap:3px;border-bottom:1px solid #263347}
-nav button{background:transparent;border:0;border-radius:0;border-bottom:2px solid transparent;color:#a3b4cb;padding:9px 18px}
-nav button.on{background:transparent;color:var(--a);border-color:var(--a)}
-section,dialog{background:#151d2b;border-color:#2a374a;padding:18px 22px;border-radius:14px;margin-bottom:14px}
-section h2{font-size:17px;line-height:1.6}section .bar h2{margin:0}
-.sub{margin:6px 0 0;color:#aec1da}section textarea{resize:vertical;background:#0e1521;line-height:1.6}
-#files{min-height:66px}input,button,textarea,select{border-color:#364761;transition:background-color .12s}
-button{background:#1c293d}button:not(:disabled):hover{background:#253a4d}
-button.main{border-color:#74e4ce}button.main:not(:disabled):hover{background:#98f6df}
-button:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px solid #7de9d4;outline-offset:2px}
-input[type=checkbox]{width:16px;height:16px;accent-color:var(--a);vertical-align:-3px;cursor:pointer;margin-right:5px}
-#publishing .bar{margin-bottom:10px}#publishing small,section small{font-size:13px;line-height:1.55}
-.spacer{flex:1}.hint{font-size:12px;border:1px solid #34445c;border-radius:6px;padding:3px 9px;color:var(--soft)}
-#auth.ok{background:#193333;color:var(--a);border-color:#285550}#login{border-color:#a55577;color:#ffb1cc;background:#352131;font-weight:600}
-#login:hover{background:#462a40}#forget{font-size:13px;background:none;border-color:transparent;color:#a9bad3}
-#forget:hover{color:#fff}#queueCount{color:#bdd0eb;font-variant-numeric:tabular-nums}
-#err:not(:empty){margin-top:10px;background:#312629;border-radius:6px;padding:7px 10px;font-size:13px}
-#logs:empty{display:none}#logs{margin:12px 0 0;line-height:1.7;max-height:108px;padding:10px 14px;border-radius:8px;background:#0f1623}
-#results{margin-top:12px;color:var(--soft)}article b{color:#e0ebfa;min-width:265px;font-size:14px}
-article button{font-size:13px;padding:6px 9px}article strong{margin-right:4px}
-#results article:last-child{border:0}#results article small{font-size:13px}
-#autoBox{color:#e7f1fb;font-weight:500}#counts{font-size:13px;color:var(--soft)}
-#biliTitle{display:flex;align-items:center;gap:9px}
-#biliTitle svg{width:22px;height:22px;stroke:var(--pink)}
-#filesTitle{justify-content:space-between}#filesTitle button{padding:5px 12px}
-footer{font-size:12px;color:#8fa3be;text-align:center;margin-top:17px}
-dialog{margin:auto}#scanTips{font-size:13px;margin:10px 0 2px}
-@media(max-width:920px){body{margin:12px auto}section{padding:16px}#status{max-width:48%}nav button{padding:8px 11px}}
-</style>
-<header><div class="brand"><svg class="logo" viewBox="0 0 32 32" fill="none" aria-hidden="true"><path d="M4 23V9M10 28V4M16 23V9" stroke="currentColor" stroke-width="3.4" stroke-linecap="round"/><path d="M22 8 30 16 22 24Z" fill="currentColor"/></svg><div><small>BEATMANIA IIDX　/　34</small><h1>白灯录像助手</h1></div></div><strong id="status">准备中</strong></header>
-<nav id="nav"></nav>
+</head>
+<body>
+<aside>
+ <div class="brand">
+  <div class="brand-mark"><i data-icon="disc"></i><img id="mascot" alt="" hidden></div>
+  <div><span class="brand-id">IIDX 22–34</span><strong class="brand-name">白灯录像助手</strong></div>
+ </div>
+ <nav id="nav" aria-label="主菜单"></nav>
+ <button id="status" disabled><span class="led"></span><span id="statusText">正在准备</span></button>
+</aside>
 <main>
-<section data-t="离线剪辑">
-<div class="bar" id="filesTitle"><h2>批量导入整场录像</h2><button id="pickFiles" hidden>选择录像…</button></div><p class="sub">按练习时间从早到晚排列，每行一段。首次标注使用第一行。</p>
-<textarea id="files" rows="2">E:\完整录像.mp4</textarea>
-<div class="bar">练习日期 <input type="date" id="day"><button class="main" id="scan">开始分析</button><button id="cancel">停止扫描</button><button id="open">打开成片目录</button></div>
-<p id="scanTips">跳过黑屏前段的进场音效，保留约 0.2 秒静音黑屏，剪到结算后的紫色转场。缺少任一画面时，请在成绩列表核对起止帧。</p>
-<small>成片示例　【IIDX34】Flash Back 90's SPL HC.mp4　·　灯色缩写 HC / EXC / FC</small>
-</section>
-<section data-t="开练" hidden>
-<h2>OBS 整场录制</h2>
-<p>先打开 OBS，选择游戏和手元所在场景，确认 WebSocket 已启用（本机端口 <span id="obsPort">4455</span>）。点击开始，看到录制提示后再进游戏。</p>
-<div class="bar"><label>OBS 密码 <input id="pw" type="password" autocomplete="off" placeholder="WebSocket 密码"></label><label>游戏进程 <input id="exe" value="spice64.exe" placeholder="留空手动结束"></label><button class="main" id="begin">开始整场录制</button><button id="end" disabled>结束并处理</button></div>
-<p aria-live="polite"><strong id="recordState"></strong><small id="recordFile"></small></p>
-<div class="bar"><button id="openRecording" hidden>打开成片目录</button><button id="importRecording" hidden>转到离线剪辑</button></div>
-<small>检测到游戏后，进程消失满 12 秒才会自动停录并剪辑。进程名留空时请手动结束。保留本工具和 OBS 窗口，回放缓存照常使用。</small>
-</section>
-<section data-t="画面标注" hidden>
-<div class="bar"><h2>取一帧画面，在图中拖框</h2><button id="pickOne" hidden>选择录像…</button></div><input id="file" style="width:100%" value="E:\爆ゼニ☆がってんワーカー.mp4">
-<div class="bar"><button id="load">加载录像</button><input id="seek" type="range" min="0" max="100" step=".25" style="flex:1"><input type="number" min="0" step=".25" id="sec" value="0">秒<button id="show">取帧</button></div>
-<canvas id="cv" width="960" height="540"></canvas>
-<div class="bar"><select id="type"></select><button class="main" id="mark">保存选区</button><button id="del">移除该标注</button><button id="new">在这帧补录结算</button></div>
-<p id="areas"></p>
-<small>先用游戏和结算的固定元素定位，再在附近逐帧寻找黑屏和转场。灯色标注覆盖整个文本，包括 EX 前缀。标题和成绩只框值。段位单独标注游玩、最终合格与段位名。</small>
-</section>
-<section data-t="曲库与灯表" hidden><h2 id="db"></h2>
-<button id="update">更新曲库</button>
-<p>粘贴从查询页生成的旧灯表，或从 Excel 复制三列，依次为曲名、谱面、旧灯数字，列间为制表符。0 未白，1 HC，2 EXHC，3 FC。只会更新到更高灯。</p>
-<textarea id="hist" rows="5" placeholder="爆ゼニ☆がってんワーカー&#9;SPA&#9;1"></textarea><button id="import">导入旧灯</button>
-</section>
-<section data-t="每日记录" hidden><div class="bar"><h2>已识别的练习记录</h2><span class="spacer"></span><button id="openData">打开数据目录</button></div><pre id="daily"></pre>目录中的 daily.csv 会随处理结果更新。重叠缓存可能重复计数。</section>
+ <div id="err" role="alert"></div>
+ <section data-t="离线剪辑" data-icon="cut">
+  <header class="head">
+   <div>
+    <h1>离线剪辑 <button data-help="scan"></button></h1>
+    <p class="criteria"><span id="offlineSummary"></span><button id="offlineCriteria" class="link s">调整条件</button></p>
+   </div>
+   <button class="folder" id="open"><i data-icon="folder"></i>打开成片目录</button>
+  </header>
+  <div id="scanProgress"></div>
+  <div class="panel">
+   <div class="pad" id="fileBox">
+    <div id="pickArea" hidden>
+     <button data-help="files"></button>
+     <svg class="picture" viewBox="0 0 176 108" fill="none" aria-hidden="true">
+      <defs>
+       <linearGradient id="film1" x1="39" y1="36" x2="119" y2="91" gradientUnits="userSpaceOnUse"><stop stop-color="#413873"/><stop offset="1" stop-color="#272340"/></linearGradient>
+       <linearGradient id="film2" x1="59" y1="15" x2="125" y2="64" gradientUnits="userSpaceOnUse"><stop stop-color="#9084e8"/><stop offset="1" stop-color="#473a83"/></linearGradient>
+       <linearGradient id="film3" x1="27" y1="44" x2="128" y2="75" gradientUnits="userSpaceOnUse"><stop stop-color="#6759bd"/><stop offset="1" stop-color="#9984e8"/></linearGradient>
+      </defs>
+      <ellipse cx="92" cy="94" rx="53" ry="6.5" fill="#100e2299"/>
+      <g transform="rotate(12 92 49)">
+       <rect x="59" y="13" width="82" height="62" rx="8" fill="url(#film2)" stroke="#bbadff" stroke-width="1.4"/>
+       <path d="M70 23h59" stroke="#d4cbff" stroke-width="2" stroke-linecap="round" opacity=".7"/>
+      </g>
+      <g transform="rotate(-8 88 55)">
+       <rect x="38" y="26" width="95" height="62" rx="8" fill="url(#film1)" stroke="#b5a9ff" stroke-width="1.7"/>
+       <path d="M39 38h93M39 76h93" stroke="url(#film3)" stroke-width="1.2"/>
+       <path d="M46 32h80m-80 50h80" stroke="#a397e8" stroke-width="3.2" stroke-linecap="round" stroke-dasharray="4 9"/>
+       <path d="m78 48 17 9-17 10Z" fill="#eee9ff" stroke="#eee9ff" stroke-width="3" stroke-linejoin="round"/>
+      </g>
+      <g stroke-linecap="round">
+       <circle cx="129" cy="74" r="19.5" fill="#15283a" stroke="#17182c" stroke-width="4"/>
+       <circle cx="129" cy="74" r="17.7" fill="#193c42" stroke="#71ebd1" stroke-width="1.7"/>
+       <path d="M117 76a12.5 12.5 0 0 1 10-14M141 72a12 12 0 0 1-9 14" stroke="#70bcb8" stroke-width="1.6"/>
+       <circle cx="129" cy="74" r="6.5" fill="#71ebd1"/><circle cx="129" cy="74" r="2.1" fill="#193c42"/>
+       <path d="m27 18 1.7 5 5.4 1.7-5.4 1.7-1.7 5-1.7-5-5-1.7 5-1.7L27 18Z" fill="#71ebd1"/>
+       <path d="m153 43 1.3 3.8L158 48l-3.7 1.4L153 53l-1.2-3.6L148 48l3.8-1.2L153 43Z" fill="#c6b7ff"/>
+       <path d="M25 71v8m-4-4h8" stroke="#aa96fc" stroke-width="1.6"/>
+      </g>
+     </svg>
+     <div class="row">
+      <button id="pickFiles" hidden><i data-icon="plus"></i>选择录像</button>
+      <button id="manualFiles" class="ghost"><i data-icon="paste"></i>粘贴路径</button>
+     </div>
+     <small>可同时选择多个 MP4、MKV、MOV 等录像文件</small>
+    </div>
+    <div id="selectedFiles" hidden>
+     <div class="between bar" id="filesTitle">
+      <div class="row tiny"><h2 id="fileTitle">待剪录像</h2><button data-help="files"></button></div>
+      <div class="bar tiny">
+       <button id="clearFiles" class="ghost s" hidden>清空选择</button>
+       <button id="editFiles" class="ghost s" hidden>编辑路径</button>
+       <button id="addFiles" class="s" hidden><i data-icon="plus"></i>添加录像</button>
+      </div>
+     </div>
+     <div id="manualBox">
+      <textarea id="files" spellcheck="false" rows="3" placeholder="粘贴录像的完整路径，每行一个文件" aria-label="录像文件路径"></textarea>
+      <div class="between bar"><small>可在资源管理器中选中文件，按 Ctrl + Shift + C 复制路径。</small><button class="s" id="doneEdit">完成</button></div>
+     </div>
+     <ol id="fileList" hidden></ol>
+     <p class="small drop-note" id="orderHint" hidden>按练习时间从早到晚排列，可用上下箭头调整顺序。</p>
+    </div>
+   </div>
+   <div id="offlinePost" class="post-wrap"></div>
+   <div class="bottom">
+    <div class="bar tiny">
+     <button class="ghost" id="dayBtn" aria-expanded="false" aria-controls="day">
+      <i data-icon="calendar"></i><span id="dateText">按录像日期记录</span><i data-icon="down"></i>
+     </button>
+     <input type="date" id="day" aria-label="指定练习日期" hidden>
+     <button id="resetDay" hidden class="s ghost">重置</button>
+    </div>
+    <button id="scan" class="main cta" disabled><i data-icon="cut"></i>开始分析</button>
+   </div>
+  </div>
+  <div class="bottom-note"><i data-icon="shield"></i><span id="scanScope">保留原录像。22–33 代剪完整单曲，34 代默认按成绩筛选。段位合格后整场出片。</span></div>
+ </section>
+ <section data-t="开练" data-icon="record" hidden>
+  <header class="head">
+   <div><h1>开练 <button data-help="record"></button></h1><p class="criteria"><span id="recordSummary"></span><button id="recordCriteria" class="link s">调整条件</button></p></div>
+   <button id="openRecording" class="folder"><i data-icon="folder"></i>打开成片目录</button>
+  </header>
+  <div id="recordProgress"></div>
+  <div class="panel">
+   <div class="pad">
+    <div class="between guide">
+     <div>
+      <div class="menu-trail"><b>OBS 顶部菜单</b><i data-icon="right"></i><strong>工具</strong><i data-icon="right"></i><strong>WebSocket 服务器设置</strong></div>
+      <p>开启服务器和身份认证，端口 <span id="obsPort">4455</span>。点「应用」，从「显示连接信息」复制密码。</p>
+     </div>
+     <div class="row tiny"><button class="link s" id="obsDownload">下载 OBS</button><button data-help="obs"></button></div>
+    </div>
+    <div class="controls">
+     <div>
+      <label class="input-label" for="pw">OBS 密码</label>
+      <div class="row tiny">
+       <input id="pw" type="password" autocomplete="off" placeholder="WebSocket 服务器密码">
+       <button id="obsCheck">测试连接</button>
+      </div>
+     </div>
+     <div>
+      <div class="input-label"><label for="exe">游戏进程</label><button data-help="exe"></button></div>
+      <input id="exe" value="spice64.exe" placeholder="留空则手动结束" spellcheck="false">
+     </div>
+    </div>
+    <small id="obsFeedback" role="status"></small>
+    <div class="space">
+     <div class="bar">
+      <span id="recordState" class="fill" role="status"></span>
+      <button id="importRecording" class="s" hidden>转到离线剪辑</button>
+     </div>
+     <small id="recordFile"></small>
+     <small class="warn" id="recordWarning" hidden></small>
+    </div>
+   </div>
+   <div id="recordPost" class="post-wrap"></div>
+   <div class="bottom">
+    <small>游戏退出满 12 秒后停录。进程名留空时手动结束。</small>
+    <button class="main cta" id="begin" disabled><i data-icon="record"></i>开始整场录制</button>
+    <button class="main cta" id="end" hidden disabled><i data-icon="stop"></i>结束并处理</button>
+   </div>
+  </div>
+ </section>
+ <section data-t="成片" data-icon="film" hidden>
+  <header class="head">
+   <div><h1>成片 <button data-help="results"></button></h1><p id="counts">查看已导出的视频和投稿状态。</p></div>
+   <button id="openClips" class="folder"><i data-icon="folder"></i>打开成片目录</button>
+  </header>
+  <div id="resultsPostCard" class="panel" hidden><div class="post-wrap" id="resultsPost"></div></div>
+  <div class="panel">
+   <div class="section-row summary-head">
+    <div class="fill"><h2>成片列表</h2><small id="selectionScope" hidden></small></div>
+    <div id="selectionTools" class="row" hidden>
+     <label id="selectAllLabel" for="selectAllClips"><input type="checkbox" id="selectAllClips" aria-describedby="selectionScope" disabled><span id="selectAllText">全选</span></label>
+     <button id="uploadSelected" class="s main" disabled>上传所选（0）</button>
+     <button data-help="uploadSelected"></button>
+    </div>
+    <div class="row clear-tools">
+     <button id="clearResults" class="s" disabled><i data-icon="clear"></i>清空列表</button>
+     <button data-help="clear"></button>
+    </div>
+   </div>
+   <div id="results"></div>
+   <div class="pager" id="clipPager" hidden></div>
+   <details id="all" hidden>
+    <summary><i data-icon="list"></i><span id="skippedLabel"></span><i data-icon="down" class="arrow"></i></summary>
+    <div id="skipped"></div>
+   </details>
+  </div>
+ </section>
+ <section data-t="曲库与灯表" data-icon="disc" hidden>
+  <header class="head">
+   <div><h1>曲库与灯表 <button data-help="library"></button></h1><p id="db"></p></div>
+   <button id="update"><i data-icon="refresh"></i><span id="updateLabel">检查更新</span></button>
+  </header>
+  <div class="panel">
+   <div id="sourceStatus" role="status" hidden></div>
+   <div class="lookup">
+    <label class="search-wrap"><i data-icon="search"></i><input id="search" type="search" autocomplete="off" aria-label="搜索曲名、别名或曲师" placeholder="搜索曲名、别名或曲师"></label>
+    <select id="platformFilter" aria-label="筛选平台">
+     <option value="">全部平台</option><option value="34">IIDX 34</option><option value="INF">INF</option>
+     <option value="exclusive">仅 INF 收录</option><option value="manual">手工补录</option>
+    </select>
+    <select id="chartFilter" aria-label="筛选谱面"><option value="">全部谱面</option></select>
+    <select id="lampFilter" aria-label="筛选灯色">
+     <option value="">全部灯色</option><option value="lit">有灯记录</option>
+     <option value="1">白灯 HC</option><option value="2">闪灯 EXC</option><option value="3">全连 FC</option>
+     <option value="-2">蓝灯 C</option><option value="-3">绿灯 EC</option><option value="-4">紫灯 AC</option>
+    </select>
+    <button data-help="search"></button>
+   </div>
+   <div class="scroll-x">
+    <table id="library"><thead><tr><th>曲名 / 曲师</th><th>平台</th><th>谱面</th><th>等级</th><th>NOTES</th><th>本地灯色</th></tr></thead><tbody id="songList"></tbody></table>
+   </div>
+   <div id="noSongs" class="empty" hidden>没有匹配的谱面，试试其他曲名或筛选条件。</div>
+   <div id="songPager" class="pager"></div>
+  </div>
+ </section>
+ <section data-t="每日记录" data-icon="calendar" hidden>
+  <header class="head">
+   <div><h1>每日记录 <button data-help="daily"></button></h1><p>按练习日期统计，数据同步写入 daily.csv。</p></div>
+   <button id="openData" class="folder"><i data-icon="folder"></i>打开数据目录</button>
+  </header>
+  <div id="daily" class="panel"></div>
+ </section>
+ <section data-t="设置" data-icon="settings" hidden>
+  <header class="head">
+   <div><h1>设置 <button data-help="settings"></button></h1><p>设置自动剪辑条件、投稿方式和本机偏好。</p></div>
+  </header>
+  <div class="pref-tabs" role="tablist" aria-label="设置分类">
+   <button role="tab" id="settingsPlayer" aria-controls="prefsPlayer" aria-selected="true">玩家信息</button>
+   <button role="tab" id="settingsPublish" aria-controls="prefsPublish" aria-selected="false">B 站投稿</button>
+   <button role="tab" id="settingsGeneral" aria-controls="prefsGeneral" aria-selected="false">常规与高级</button>
+  </div>
+  <div role="tabpanel" class="panel prefs" id="prefsPlayer" aria-labelledby="settingsPlayer">
+   <div class="pref-fields">
+    <div class="between capture-row">
+     <div class="fill"><h3><label for="captureMode">单曲剪辑</label> <button data-help="capture"></button></h3>
+      <small id="captureHint">22–33 代保留完整单曲，段位合格后整场剪辑。</small></div>
+     <select id="captureMode"><option value="auto">34 代按成绩筛选</option><option value="all">所有代都剪完整单曲</option></select>
+    </div>
+    <div class="pref-grid modes" id="scoreModes">
+     <div>
+      <h3>游戏模式 <button data-help="mode"></button></h3>
+      <div class="chips two" role="radiogroup" aria-label="游戏模式">
+       <label><input id="modeSP" type="radio" name="mode" value="SP" checked><span>SP 单打</span></label>
+       <label><input id="modeDP" type="radio" name="mode" value="DP"><span>DP 双打</span></label>
+      </div>
+      <div id="sideChoice" class="chips two" role="radiogroup" aria-label="SP 游玩侧">
+       <label><input id="side1P" type="radio" name="side" value="1P" checked><span>1P 左侧</span></label>
+       <label><input id="side2P" type="radio" name="side" value="2P"><span>2P 右侧</span></label>
+      </div>
+     </div>
+     <div>
+      <div class="between"><h3>谱面等级 <button data-help="levels"></button></h3><small id="levelCount"></small></div>
+      <div class="chips" id="levelOptions" role="group" aria-label="谱面等级"></div>
+      <small class="warn" id="levelsError" role="alert" hidden>请至少选择一个谱面等级</small>
+     </div>
+    </div>
+    <div class="pref-grid threshold" id="scoreThreshold">
+     <div>
+      <h3><label for="minLamp">最低灯色</label> <button data-help="minLamp"></button></h3>
+      <select id="minLamp">
+       <option value="3">仅 FC</option><option value="2">闪灯及以上</option><option value="1" selected>白灯及以上</option>
+       <option value="-2">蓝灯及以上</option><option value="-3">绿灯及以上</option><option value="-4">紫灯及以上</option>
+      </select>
+      <small id="lampIncludes"></small>
+      <div class="bar tiny"><label class="pref-check" for="upgrade"><input type="checkbox" id="upgrade" checked>升灯时再剪一条</label><button data-help="upgrade"></button></div>
+      <small class="subcheck">本次白灯及以上</small>
+     </div>
+     <div>
+      <h3><label for="minGrade">最低评分</label> <button data-help="minGrade"></button></h3>
+      <select id="minGrade"><option value="AAA">仅 AAA</option><option value="AA">AA 及以上</option><option value="A">A 及以上</option><option value="" selected>不限制</option></select>
+      <small id="gradeIncludes"></small>
+      <div class="bar tiny"><label class="pref-check" for="recordScore"><input type="checkbox" id="recordScore">刷新分数时再剪一条</label><button data-help="recordScore"></button></div>
+      <small class="subcheck">本次 AAA</small>
+     </div>
+    </div>
+   </div>
+   <div class="pref-footer">
+    <div class="fill"><b id="playerSummary" aria-live="polite"></b><small id="playerNote"></small></div>
+    <button class="main" id="savePlayer" disabled>保存设置</button>
+   </div>
+  </div>
+  <div role="tabpanel" class="panel prefs" id="prefsPublish" aria-labelledby="settingsPublish" hidden>
+   <div class="pref-fields">
+    <div class="pref-step">
+     <div class="between">
+      <div><h3><label for="autoPublish">自动投稿</label> <button data-help="autoPublish"></button></h3><small id="publishState">仅上传视频，由你发布</small></div>
+      <input type="checkbox" role="switch" id="autoPublish">
+     </div>
+     <div id="coverChoice" class="pref-nest" hidden>
+      <h3>封面来源 <button data-help="cover"></button></h3>
+      <div class="chips two" role="radiogroup" aria-label="封面来源">
+       <label><input type="radio" name="cover" id="coverRecommend" value="recommend" checked><span>推荐封面</span></label>
+       <label><input type="radio" name="cover" id="coverLocal" value="local"><span>本地图片</span></label>
+      </div>
+      <div id="folderChoice" hidden>
+       <h3><label for="coverFolder">封面文件夹</label> <button data-help="coverFolder"></button></h3>
+       <div class="row tiny"><input id="coverFolder" class="fill" spellcheck="false" placeholder="粘贴图片文件夹路径"><button id="pickCoverFolder">选择文件夹</button></div>
+      </div>
+     </div>
+    </div>
+    <div class="pref-step">
+     <div class="between">
+      <h3><label for="joinGroup">加入指定合集</label> <button data-help="group"></button></h3>
+      <input type="checkbox" role="switch" id="joinGroup">
+     </div>
+     <div id="groupChoice" class="pref-nest" hidden>
+      <div class="row tiny"><input class="fill" id="groupName" list="groupChoices" aria-label="合集名称" autocomplete="off" placeholder="选择或填写完整的合集名称"><button class="s" id="refreshGroups">读取合集</button></div>
+      <datalist id="groupChoices"></datalist>
+      <small>例如 IIDX-12、IIDX-11、IIDX-10、IIDX-AAA</small>
+      <small id="groupHint" role="status"></small>
+     </div>
+     <div class="bar tiny push-setting">
+      <label class="pref-check" for="quiet"><input type="checkbox" id="quiet" disabled>不生成更新推送</label><button data-help="quiet"></button><small id="quietHint">加入合集后可用</small>
+     </div>
+    </div>
+    <div class="pref-step">
+     <div class="between"><h3><label for="customTags">自定义标签</label> <button data-help="tags"></button></h3><small id="tagCount">5 / 10</small></div>
+     <input id="customTags" placeholder="用逗号或顿号分隔，可留空" autocomplete="off" spellcheck="false">
+     <small class="warn" id="tagsError" role="alert" hidden>最多 10 个标签</small>
+    </div>
+   </div>
+   <div class="pref-footer">
+    <div class="fill"><b id="publishSummary"></b><small id="publishNote" role="status"></small></div>
+    <button class="main" id="savePublish" disabled>保存设置</button>
+   </div>
+  </div>
+  <div role="tabpanel" id="prefsGeneral" aria-labelledby="settingsGeneral" hidden>
+  <div class="panel">
+   <div class="row section-row" id="account">
+    <div class="fill"><h3>B 站登录</h3><p id="accountDesc"></p></div>
+    <button id="settingsLogin" class="s" hidden>扫码登录 B 站</button>
+    <button id="forget" class="ghost s" hidden>清除助手登录</button>
+    <button data-help="account"></button>
+   </div>
+   <div class="row section-row" id="postingSettings" hidden>
+    <div class="fill"><h3>投稿简介</h3><p class="ellipsis" id="postingDesc"></p></div>
+    <button id="editPosting" class="s" disabled>编辑简介</button><button data-help="posting"></button>
+   </div>
+   <div class="row section-row">
+    <div class="fill"><h3>本地数据</h3><p>成片、灯表和每日记录均保存在本机。</p></div>
+    <button id="settingsData" class="s">打开数据目录</button><button data-help="data"></button>
+   </div>
+   <div class="row section-row">
+    <div class="fill"><h3>当前版本</h3><p id="currentVersion"></p></div>
+    <button class="s" id="releaseNotes" aria-haspopup="dialog">更新记录</button>
+   </div>
+  </div>
+  <details id="advanced" class="panel">
+   <summary><i data-icon="sliders"></i>高级设置<i data-icon="down" class="arrow"></i></summary>
+   <details id="manualCatalog">
+    <summary>
+     <div class="fill"><b>手工补录曲库</b><small>粘贴缺失的谱面，联网更新时保留。</small></div>
+     <button data-help="manualCatalog"></button><i data-icon="down" class="arrow"></i>
+    </summary>
+    <div class="inner stack">
+     <label for="manualCharts">歌名 | 谱面 | 等级 | 音符数 | 曲师 | 平台</label>
+     <textarea id="manualCharts" rows="4" maxlength="131072" spellcheck="false" placeholder="我的歌 | SPA | 11 | 1357 | 作者 | INF&#10;我的歌 | DPA | 12 | 1580 | 作者 | 34+INF"></textarea>
+     <div class="between">
+      <small class="fill">一行一张谱面，前四项必填。可直接粘贴表格。</small>
+      <button id="importCharts" class="main" disabled>添加到曲库</button>
+     </div>
+     <small id="manualResult" role="status" hidden></small>
+    </div>
+   </details>
+   <details id="calibration">
+    <summary>
+     <div class="fill"><b>画面标注</b><small>换皮肤、改布局或裁切画面后识别不准时使用。</small></div>
+     <button data-help="calibrate"></button><i data-icon="down" class="arrow"></i>
+    </summary>
+    <div class="inner stack">
+     <div class="bar tiny">
+      <input id="file" class="fill" aria-label="标注用录像路径" placeholder="选择录像或粘贴完整路径" spellcheck="false">
+      <button id="pickOne" hidden>选择录像</button><button id="load">加载录像</button>
+     </div>
+     <div class="bar tiny">
+      <input aria-label="选择时间" id="seek" type="range" min="0" max="100" step=".05" value="0" class="fill">
+      <input aria-label="录像秒数" type="number" min="0" step=".05" id="sec" value="0">秒
+      <button id="show">取帧</button><button data-help="frame"></button>
+     </div>
+     <div id="cvWrap"><canvas id="cv" width="960" height="540" aria-label="在预览图内拖动鼠标框选区域"></canvas><div id="cvPlaceholder">先加载录像，再拖动时间条取帧</div></div>
+     <div class="bar tiny">
+      <select id="type" aria-label="标注的内容" class="fill"></select>
+      <button class="main" id="mark" disabled>保存选区</button><button id="del">移除标注</button><button data-help="selection"></button>
+     </div>
+     <small id="areas"></small>
+     <div class="between">
+      <small>仅修改本机模板，后续分析时生效。</small><button id="resetAreas" class="s">恢复默认标注</button>
+     </div>
+    </div>
+   </details>
+   <details id="diagnostics">
+    <summary>
+     <div class="fill"><b>运行日志</b><small>查看本次启动后的操作和异常。</small></div>
+     <button data-help="logs"></button><i data-icon="down" class="arrow"></i>
+    </summary>
+    <div class="inner"><pre id="logs"></pre></div>
+   </details>
+  </details>
+  </div>
+ </section>
 </main>
-<section>
-<div id="publishing" hidden>
- <div class="bar">
-  <h2 id="biliTitle"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.9" stroke-linecap="round"><path d="m7 3 4 4m6-4-4 4"/><rect x="2" y="7" width="20" height="14" rx="4"/><path d="M8 12.5V16m8-3.5V16"/></svg>B 站投稿</h2>
-  <span class="hint" id="auth">未检查登录</span><span class="spacer"></span>
-  <button id="forget" hidden>清除助手登录</button><button id="login">扫码登录 B 站</button>
+<!-- The same controls move with the active workflow. File selection never changes when navigating. -->
+<div id="postPanel" hidden>
+ <div id="publishing" hidden>
+  <div class="between auth-row">
+   <span id="postHeading" hidden><i data-icon="tv"></i>B 站投稿</span>
+   <label id="autoBox" for="auto"><i data-icon="tv"></i>自动上传到 B 站<input type="checkbox" role="switch" id="auto" disabled></label>
+   <div class="bar tiny">
+    <span class="muted" id="auth">未检查登录</span>
+    <button id="login" disabled>扫码登录 B 站</button>
+    <button data-help="upload"></button>
+   </div>
+  </div>
+  <small id="deliveryHint" aria-live="polite" hidden></small>
  </div>
- <div class="bar">
-  <label id="autoBox"><input type="checkbox" id="auto"> 自动上传本次新剪出的成片</label>
-  <span class="spacer"></span><span id="queueCount"></span><button id="pause" hidden>本条后暂停</button><button id="upload" disabled>继续队列</button>
+ <div id="localOnly" hidden><i data-icon="shield"></i>仅本地处理，已停用 B 站上传。</div>
+ <div id="queueBar" class="queue-bar bar" hidden>
+  <small id="queueCount" class="fill"></small>
+  <button id="queueLink" class="link s">查看成片</button>
+  <button id="queueFilter" class="link s" hidden aria-pressed="false">只看队列</button>
+  <button id="pause" class="s" hidden>本条后暂停</button>
+  <button id="upload" class="s" disabled>继续队列</button>
+  <button data-help="queue"></button>
  </div>
- <small id="deliveryHint">每首单独一稿，11、12 级分别加入 IIDX-11、IIDX-12。助手停在投稿页，封面和最终发布由你确认。</small>
 </div>
-<strong id="localOnly" hidden>仅本地处理 · B 站上传已禁用</strong>
-<div id="err" role="alert"></div><pre id="logs"></pre></section>
-<section><div class="bar"><h2>成绩与成片</h2><span id="counts"></span><span class="spacer"></span><label><input id="all" type="checkbox"> 显示跳过记录</label></div><div id="results"></div></section>
-<footer>IIDX 34　·　1P 手元布局　·　原录像始终保留</footer>
-<dialog id="editor"><div class="bar"><h2 id="editorTitle">核对这次成绩</h2><button id="close">关闭</button></div>
-<img id="pic" alt="画面预览">
-<div class="bar" id="timing"><button data-shot="first">首帧</button><button data-shot="intro">进场</button><button data-shot="score">结算</button><button data-shot="last">末帧</button><small id="pictureTime"></small></div>
-<p id="source"></p><p id="cutNote"></p>
-<div id="fields">
-<div class="bar"><label>起点 <input type="number" min="0" step="any" id="start"></label><label>终点 <input type="number" min="0" step="any" id="finish"></label><input id="dan" placeholder="仅合格时填段位，如 SP 十段"></div>
-<small>单位为秒。起点对应首帧，终点是末帧之后的时间。修改后可点击上方按钮核对。</small>
-<p>歌曲留在下方选择，填段位名会按段位合格整段处理。</p><input id="search" placeholder="输入曲名"><select id="sel"></select>
-<div class="bar">旧灯<select id="prev"></select>本次<select id="lamp"></select></div><p><input id="dj" placeholder="DJ LEVEL"><input id="score" placeholder="EX SCORE"><input id="bp" placeholder="BP"></p>
-<button id="bind" class="main">按规则核对并剪辑</button> <button id="skip">忽略</button></div></dialog>
+<div id="progress" class="panel" hidden>
+ <div class="panel-title">
+  <h2 id="progressTitle" role="status"></h2><span id="progressPct"></span>
+  <button data-help="progress"></button><button class="icon-button" id="dismissProgress" aria-label="收起本次结果"><i data-icon="x"></i></button>
+ </div>
+ <span id="progressFile" class="small ellipsis"></span>
+ <div class="progress-track" id="progressTrack" role="progressbar" aria-label="本次分析进度" aria-valuemin="0" aria-valuemax="100">
+  <div class="progress-fill" id="progressBar"></div>
+ </div>
+ <div class="between bar">
+  <p id="progressMessage" class="fill"></p>
+  <button id="cancel" class="s ghost" hidden>停止处理</button>
+ </div>
+ <div class="bar actions" id="progressActions">
+  <p class="small fill" id="progressSummary"></p>
+  <button id="viewClips" class="link" hidden>查看成片<i data-icon="right"></i></button>
+ </div>
+ <details id="progressDetails" hidden>
+  <summary><span id="detailsTitle">查看跳过原因</span><i class="arrow" data-icon="down"></i></summary>
+  <div id="progressReasons"></div>
+ </details>
+</div>
+<div id="toast" role="status" hidden><i data-icon="check"></i><span id="toastText"></span><button class="icon-button" data-dismiss="toast" aria-label="关闭提示"><i data-icon="x"></i></button></div>
+<dialog id="obsDialog" aria-labelledby="obsTitle" aria-describedby="obsCurrent obsExplain obsWhy">
+ <header class="between"><h2 id="obsTitle">要调整 OBS 录像设置吗？</h2>
+  <button class="icon-button" id="obsCancel" aria-label="取消开练"><i data-icon="x"></i></button></header>
+ <p id="obsCurrent"></p>
+ <p id="obsExplain">推荐 1920 × 1080、60 FPS。调整会保存到当前 OBS 配置，可能影响之后的直播。保留原设置也可以继续录制。</p>
+ <p class="warn" id="obsWhy"></p>
+ <footer class="bar"><button id="obsKeep" autofocus>保持当前设置</button><button class="main" id="obsAdjust">一键调整为推荐设置</button></footer>
+</dialog>
+<dialog id="releaseDialog" aria-labelledby="releaseTitle">
+ <header class="between"><h2 id="releaseTitle">更新记录</h2><button class="icon-button" data-close aria-label="关闭更新记录"><i data-icon="x"></i></button></header>
+ <small id="releaseHint"></small><div id="releaseList" tabindex="0" aria-label="历次更新内容"></div>
+ <footer><button data-close class="main">知道了</button></footer>
+</dialog>
+<dialog id="helpDialog" aria-labelledby="helpTitle">
+ <header class="between"><h2 id="helpTitle"></h2><button id="helpClose" class="icon-button" data-close aria-label="关闭帮助"><i data-icon="x"></i></button></header>
+ <div id="helpBody"></div><footer><button data-close class="main">知道了</button></footer>
+</dialog>
+<dialog id="confirmDialog" aria-labelledby="confirmTitle">
+ <header><h2 id="confirmTitle"></h2></header><p id="confirmText"></p>
+ <ol id="confirmItems" aria-label="本次上传的成片" tabindex="0" hidden></ol>
+ <footer><button id="confirmNo" autofocus>取消</button><button id="confirmYes" class="main">确认</button></footer>
+</dialog>
+<dialog id="folderDialog" aria-labelledby="folderTitle">
+ <header><h2 id="folderTitle">未能自动打开目录</h2></header>
+ <p id="folderReason"></p><input id="folderPath" readonly aria-label="目录完整路径" autocomplete="off">
+ <footer><button data-close>关闭</button><button id="copyPath" class="main">复制路径</button></footer>
+</dialog>
+<dialog id="postingDialog" aria-labelledby="postingTitle" aria-describedby="postingHelp">
+ <header class="between">
+  <h2 id="postingTitle">投稿简介</h2>
+  <button id="postingClose" class="icon-button" data-close aria-label="关闭投稿简介"><i data-icon="x"></i></button>
+ </header>
+ <p id="postingHelp">两项都可以留空，留空的内容会从简介中省略。保存后只用于新成片，已有成片和稿件保持原样。</p>
+ <form id="postingForm" method="dialog" autocomplete="off">
+  <div class="between"><label for="postingDevice">设备</label><small id="deviceCount"></small></div>
+  <input id="postingDevice" maxlength="60" placeholder="例如 IIDX 手台" aria-describedby="deviceCount" spellcheck="false">
+  <div class="between"><label for="postingStyle">手法</label><small id="styleCount"></small></div>
+  <input id="postingStyle" maxlength="60" placeholder="例如 1P 手首皿" aria-describedby="styleCount" spellcheck="false">
+  <small id="postingError" role="alert"></small>
+  <small id="postingLocked" role="status" hidden>当前有任务正在进行，结束后即可继续编辑。</small>
+  <footer>
+   <button id="cancelPosting" type="button" data-close>取消</button>
+   <button id="savePosting" type="submit" class="main">保存</button>
+  </footer>
+ </form>
+</dialog>
+<dialog id="metaDialog" aria-labelledby="metaLabel">
+ <header class="between"><h2 id="metaLabel">投稿信息</h2><button class="icon-button" data-close aria-label="关闭投稿信息"><i data-icon="x"></i></button></header>
+ <b id="metaTitle" class="wrap"></b><pre id="metaDesc" class="wrap"></pre><p id="metaTags"></p><p id="metaGroup"></p>
+ <small class="label">成片文件</small><p id="metaFile"></p>
+</dialog>
+<dialog id="editor" aria-labelledby="editorTitle">
+ <header class="between"><h2 id="editorTitle">首尾预览</h2><button id="close" class="icon-button" data-close aria-label="关闭预览"><i data-icon="x"></i></button></header>
+ <div id="selectionArea"><img id="pic" alt="成片截图"></div>
+ <div class="bar tiny" id="timing">
+  <button class="s" data-shot="first">首帧</button>
+  <button class="s" data-shot="intro">进场</button>
+  <button class="s" data-shot="score">结算</button>
+  <button class="s" data-shot="last">末帧</button>
+  <small id="pictureTime"></small>
+ </div>
+ <p id="cutNote"></p><p id="source"></p>
+</dialog>
 <script>
-const $=id=>document.getElementById(id),val=id=>$(id).value,set=(id,t)=>$(id).textContent=t,click=(id,fn)=>$(id).onclick=fn;
+'use strict';
+const $=id=>document.getElementById(id);
+const val=id=>$(id).value;
+const set=(id,text)=>{const e=$(id);if(e.textContent!==String(text))e.textContent=text};
+const show=(id,b=true)=>$(id).hidden=!b;
+const cls=(id,k,b)=>$(id).classList.toggle(k,!!b);
+const element=(tag,className='',text='')=>{
+ const el=document.createElement(tag);if(className)el.className=className;
+ if(text!==''&&text!=null)el.textContent=text;return el;
+};
+const icons={
+ disc:'M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0z M15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0z M6 11a6 6 0 0 1 5-5 M18 13a6 6 0 0 1-5 5',
+ cut:'M9 6.5a3.5 3.5 0 1 1-7 0 3.5 3.5 0 0 1 7 0z M9 17.5a3.5 3.5 0 1 1-7 0 3.5 3.5 0 0 1 7 0z M8.3 8.6 21 20 M8.1 15.5 21 4',
+ record:'M21.7 12a9.7 9.7 0 1 1-19.4 0 9.7 9.7 0 0 1 19.4 0z M16 12a4 4 0 1 1-8 0 4 4 0 0 1 8 0z',
+ film:'M4 3h16a1.5 1.5 0 0 1 1.5 1.5v15A1.5 1.5 0 0 1 20 21H4a1.5 1.5 0 0 1-1.5-1.5v-15A1.5 1.5 0 0 1 4 3Z M7 3v18m10-18v18 M3 8h4m10 0h4M3 16h4m10 0h4 M10.5 9.5l4 2.5-4 2.5z',
+ calendar:'M6 5h12q3 0 3 3v10q0 3-3 3H6q-3 0-3-3V8q0-3 3-3Z M7 3v4m10-4v4M3 10h18M8 14h1m3 0h1m3 0h1m-9 3h1m3 0h1',
+ settings:'M10 2.5h4l.6 2.25 2 .95 2.2-.9 2.1 3.6-1.8 1.5v4.2l1.8 1.5-2.1 3.6-2.2-.9-2 .95-.6 2.25h-4l-.6-2.25-2-.95-2.2.9-2.1-3.6 1.8-1.5V9.9L3.1 8.4l2.1-3.6 2.2.9 2-.95z M15.5 12a3.5 3.5 0 1 1-7 0 3.5 3.5 0 0 1 7 0z',
+ folder:'M2 17V6q0-2 2-2h5l2 2h8q2 0 2 2v1 M2 17l2.5-6q.4-1 1.5-1h15q1.6 0 1.2 1.6l-2.25 6.9Q19.5 20 18 20H4q-2 0-2-3Z',
+ plus:'M12 4v16M4 12h16',
+ x:'M6 6l12 12M18 6 6 18',
+ paste:'M9 5H6Q4 5 4 7v12q0 2 2 2h12q2 0 2-2V7q0-2-2-2h-3 M10 3h4q1 0 1 1v2q0 1-1 1h-4Q9 7 9 6V4q0-1 1-1Z M9 12h6m-6 4h4',
+ right:'m9 6 6 6-6 6',
+ up:'m6 15 6-6 6 6',
+ down:'m6 9 6 6 6-6',
+ tv:'M6 7h12q3 0 3 3v8q0 3-3 3H6q-3 0-3-3v-8q0-3 3-3Z M7 3l4 4m6-4-4 4M8.5 12v3m7-3v3',
+ shield:'M12 2.5q4 3 8.5 3v5q0 7-8.5 11-8.5-4-8.5-11v-5q4.5 0 8.5-3Z M8.5 11.5l2.5 2.7 4.7-5',
+ stop:'M6 5h12q1 0 1 1v12q0 1-1 1H6q-1 0-1-1V6q0-1 1-1Z',
+ clear:'M4 6h16M9 6V4q0-1 1-1h4q1 0 1 1v2 M6 6l1 13q0 2 2 2h6q2 0 2-2l1-13 M10 10v7m4-7v7',
+ list:'M9 6h12M9 12h12M9 18h12M3 6h1M3 12h1M3 18h1',
+ refresh:'M4 10A8 8 0 0 1 18 6l2 3M20 4v5h-5M20 14a8 8 0 0 1-14 4l-2-3M4 20v-5h5',
+ search:'M18 10.5a7.5 7.5 0 1 1-15 0 7.5 7.5 0 0 1 15 0z M16 16l5 5',
+ sliders:'M3 7h4m5 0h9M3 17h10m5 0h3M12 7a2.5 2.5 0 1 1-5 0 2.5 2.5 0 1 1 5 0Zm6 10a2.5 2.5 0 1 1-5 0 2.5 2.5 0 1 1 5 0Z',
+ check:'M4 12l5 5L20 6',
+ help:'M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0Z M9 9a3 3 0 1 1 4.3 2.7c-1 .5-1.3.9-1.3 2.3m0 3h.01'
+};
+function icon(key){
+ const ns='http://www.w3.org/2000/svg',svg=document.createElementNS(ns,'svg'),path=document.createElementNS(ns,'path');
+ svg.setAttribute('viewBox','0 0 24 24');svg.setAttribute('class','ico');svg.setAttribute('aria-hidden','true');
+ path.setAttribute('d',icons[key]);svg.append(path);return svg;
+}
+for(const i of document.querySelectorAll('i[data-icon]')){
+ const svg=icon(i.dataset.icon);if(i.className)svg.classList.add(i.className);i.replaceWith(svg);
+}
+$('mascot').onload=()=>{show('mascot');$('mascot').previousElementSibling.style.display='none'};
+$('mascot').src='mascot.png';
+
+// Keep the privileged WebView2 bridge confined to the local workbench origin.
 const native=location.origin==='https://iidx.local'&&window.chrome?.webview;
 const calls=new Map();let requestId=0;
 if(native)native.addEventListener('message',event=>{
- const m=event.data;
- if(m.t!=='reply'||!calls.has(m.id))return;
- const cb=calls.get(m.id);calls.delete(m.id);
+ const m=event.data;if(m?.t!=='reply'||!calls.has(m.id))return;
+ const cb=calls.get(m.id);calls.delete(m.id);clearTimeout(cb.timer);
  m.error?cb.reject(Error(m.error)):cb.resolve(m.value);
 });
-const api=async(op,data={})=>{
+async function api(op,data={}){
  if(native)return new Promise((resolve,reject)=>{
-  const id=++requestId;calls.set(id,{resolve,reject});
-  native.postMessage({t:'api',id,body:{op,...data}});
+  const id=++requestId;
+  const timer=['pick','pickFolder'].includes(op)?null:setTimeout(()=>{
+   calls.delete(id);reject(Error('助手未及时响应，请查看运行日志。'));
+  },90000);
+  calls.set(id,{resolve,reject,timer});
+  try{native.postMessage({t:'api',id,body:{op,...data}})}
+  catch(e){calls.delete(id);clearTimeout(timer);reject(e)}
  });
- let r=await fetch(location.pathname,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({op,...data})});
- let a=await r.json();if(a.error)throw Error(a.error);return a.value;
+ const r=await fetch(location.pathname,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({op,...data})});
+ if(!r.ok)throw Error('无法连接本地助手，请确认程序仍在运行。');
+ const a=await r.json();if(a.error)throw Error(a.error);return a.value;
+}
+let latest,catalog=[],tab=0,selecting=false,working=false,connecting=false,stopping=false;
+const busy=()=>working||connecting||selecting||!!latest?.busy||!!latest?.owner;
+function flash(text){
+ set('toastText',text);show('toast');clearTimeout(flash.timer);flash.timer=setTimeout(()=>show('toast',false),4600);
+}
+function error(e){
+ const text=String(e?.message||e||'');
+ $('err').replaceChildren();
+ if(!text)return;
+ const x=button($('err'),'关闭错误提示',()=>error(''),'icon-button','x',true);
+ $('err').insertBefore(element('span','fill',text),x);
+ if($('err').getBoundingClientRect().bottom<=0)$('err').scrollIntoView({block:'nearest'});
+}
+function guarded(fn){
+ return async event=>{try{await fn(event)}catch(e){error(e)}};
+}
+function click(id,fn){$(id).onclick=guarded(fn)}
+function button(parent,text,fn,className='',glyph='',iconOnly=false){
+ const b=element('button',className);
+ if(glyph)b.append(icon(glyph));
+ if(iconOnly){b.title=text;b.setAttribute('aria-label',text)}else b.append(text);
+ b.onclick=guarded(fn);parent.append(b);return b;
+}
+function ask(title,text,yes='确认',items=[]){
+ if($('confirmDialog').open)return Promise.resolve(false);
+ const dialog=$('confirmDialog');dialog.returnValue='';
+ set('confirmTitle',title);set('confirmText',text);set('confirmYes',yes);
+ $('confirmItems').replaceChildren(...items.map(item=>element('li','',item)));
+ show('confirmItems',items.length>0);$('confirmItems').scrollTop=0;
+ return new Promise(resolve=>{
+  dialog.addEventListener('close',()=>resolve(dialog.returnValue==='yes'),{once:true});dialog.showModal();
+ });
+}
+click('confirmYes',()=>$('confirmDialog').close('yes'));
+click('confirmNo',()=>$('confirmDialog').close());
+for(const b of document.querySelectorAll('[data-close]'))b.onclick=()=>b.closest('dialog').close();
+for(const b of document.querySelectorAll('[data-dismiss]'))b.onclick=()=>show(b.dataset.dismiss,false);
+
+// Help stays close to its control; other dialogs are not needed to complete the usual flow.
+const samePageHelp='多首歌共用一个 B 站投稿页。助手通过「添加视频」为每首歌创建独立稿件，分别填写投稿信息，不合并分 P。';
+const switchHelp='自动填表时请勿切换歌曲或关闭投稿页。完成后，在「成片」点某首歌的「查看投稿页」就能切换到对应稿件。';
+const pageLimitHelp='如果 B 站提示已达页面上限，请先处理完当前页的所有稿件，再继续上传剩余成片。';
+const tips={
+ mode:['游戏模式','SP 只打单侧键盘，请选你实际游玩的一侧。DP 由一个人操作左右两侧键盘，不用再选侧位。','同一玩家换侧共用 SP 纪录。相同歌曲的 SP 和 DP 分开记录。'],
+ levels:['谱面等级','按本次游玩的谱面等级筛选，可多选，等级不必相邻。'],
+ minLamp:['最低灯色','按本次 CLEAR TYPE 判断。选择一档后也包含更高的灯色。','FC 为全连，闪灯为 EXH-CLEAR，白灯为 H-CLEAR，蓝灯为 CLEAR，绿灯为 E-CLEAR，紫灯为 A-CLEAR。未通关或看不清灯色的成绩会跳过。'],
+ minGrade:['最低评分','按本次 DJ LEVEL 筛选。选择「AA 及以上」可保留 AA 和 AAA。选了评分门槛但无法确认评分时会跳过。','四项筛选都要符合。即使第一次使用，结算页也要能确认升灯或刷新最高 EX SCORE。'],
+ upgrade:['升灯时再剪一条','同一谱面再次升灯，且这次达到白灯、闪灯或 FC 时，再剪一条。例如从白灯升到闪灯。为了避免产生大量不必要的成片和投稿，升灯和升分不提供更细的筛选选项。'],
+ recordScore:['刷新分数时再剪一条','同一谱面这次拿到 AAA 并刷新最高 EX SCORE 时，再剪一条。已经是 AAA，再提高 1 分也算。为了避免产生大量不必要的成片和投稿，升灯和升分不提供更细的筛选选项。','同时升灯和升分只剪一条。'],
+ autoPublish:['自动投稿','默认只上传并填写信息，封面和发布由你确认。开启后，上传完成并核对封面和投稿信息后会直接发布。创作声明会选择「内容无需标注」。','是否上传由「离线剪辑」「开练」的当次开关或「成片」中的上传操作决定。只保存设置不会上传。'],
+ cover:['封面来源','优先选第一张可用的 B 站推荐图，或在本地文件夹中随机选择。找不到图片或无法确认封面时会暂停，请在原稿件上处理。'],
+ coverFolder:['封面文件夹','建议使用 16:9 或接近这一比例的横图。每条视频从文件夹里随机选一张，本轮用过的图片不会重复。中途新增的图片也会加入本轮，全部用完后再开始下一轮。','支持 JPG、PNG 和 WebP。不会修改原图，重试同一稿件时优先沿用原图。'],
+ group:['加入指定合集','整批新稿共用一个合集。在已登录的助手投稿页读取可用合集，或手动填写完整名称。找不到或有重名时会暂停核对。'],
+ quiet:['不生成更新推送','仅在加入指定合集时可用。勾选后会为每条稿件核对此选项。关闭合集时会取消勾选。'],
+ tags:['自定义标签','用英文逗号、中文逗号或顿号分隔。忽略空项和重复的标签，最多 10 个。留空后不会补回默认值。若投稿页要求标签，助手会停在原页等你处理。'],
+ capture:['单曲剪辑与段位','默认按以下条件筛选 34 代单曲。改为「所有代都剪完整单曲」后，34 代也只检查进场和结算是否完整。','22–33 代始终剪完整单曲。这些不读成绩的单曲不会更新灯表或自动上传，可到成片页手动选择。','段位认定（试用）请从刷卡前录到本局结束。最后选定 CLASS 并确认合格才整场剪一条。建议让合格画面至少停留 2 秒。','拍到 GAME OVER 时保留到本局结束，否则收在合格页。中途改选其他模式、失败或看不清合格画面时，不会导出段位。'],
+ scan:['自动剪辑','支持 22 至 34 代。22–33 代剪完整单曲，34 代默认按成绩筛选。在「调整条件」里可以让 34 代也剪全部完整单曲。','只剪起止的单曲不会写入灯表或自动上传。段位请从刷卡前录到本局结束，完整保留模式选择和合格画面。','34 代按成绩筛选时，首次出片也需要结算页的 CLEAR TYPE 或 SCORE 行能确认升灯或刷新最高 EX SCORE。同一谱面的后续剪辑由两个「再剪一条」开关控制。','分析结束后，点「打开成片目录」查看视频，也可到「成片」预览首尾或上传。'],
+ files:['选择录像与排序','请选择保留了进场黑屏、打歌过程、结算和紫色转场的原始录像。支持 MP4、MKV、MOV、FLV、TS、M4V、WebM。','同一场分成多段时，从早到晚排列。可在列表用箭头调整顺序，也可按顺序粘贴多个完整路径，每行一个。','日期默认取自录像文件的最后修改时间。需要回填日期时，点「按录像日期记录」为整批指定同一天。'],
+ progress:['查看处理进度','进度条包括扫描、读取结算、定位首尾和导出。多段录像会按顺序处理。预计进度不明确时，进度条会流动。','点「停止处理」后，已导出的成片保留。未达到剪辑条件、画面不完整或无法可靠识别的结果将自动跳过，可展开原因。'],
+ record:['整场录制','先在 OBS 中选好游戏和手元场景，确认游戏声音在第一音轨，并开启 WebSocket 服务器。','输入密码后可以测试连接。首次开练会检查 OBS 视频输出。推荐 1920 × 1080、60 FPS，可以保留当前设置。只有明确选择调整才会修改 OBS。','点「开始整场录制」，看到已录制提示再进游戏。请保持助手和 OBS 开启。','游戏退出后等待 12 秒，期间重启游戏会继续录。助手仅结束自己启动的录制，并自动分析成片。原录像仍在 OBS 保存位置。'],
+ obs:['在 OBS 哪里开启 WebSocket？','WebSocket 让助手在本机控制 OBS 录制。测试连接不会开始录制。',[
+  '进入 OBS 主窗口，从最上方菜单选择「工具 → WebSocket 服务器设置」。英文菜单为 Tools → WebSocket Server Settings。',
+  '勾选「开启 WebSocket 服务器」，端口保持 4455，开启身份认证，点「应用」。',
+  '点击「显示连接信息」，复制服务器密码。把密码粘贴到助手的「OBS 密码」，点击「测试连接」。不要向他人分享密码。',
+  '连接成功后点击「开始整场录制」。若找不到工具菜单中的选项，请确认使用正常模式启动的 OBS Studio 28 或更高版本。'
+ ]],
+ exe:['游戏进程与自动结束','填写游戏实际运行的进程名，例如 spice64.exe。可在 Windows 任务管理器的「详细信息」中查找，只需文件名，不用填写路径。','助手检测到游戏启动后才开始监测退出。进程消失满 12 秒，就自动停录并剪辑。留空时，请手动点「结束并处理」。'],
+ upload:['扫码登录与自动上传','点「扫码登录 B 站」，用哔哩哔哩 App 在官方页面扫码并在手机上确认。上传时提示登录，在当前窗口扫码后会自动继续。','开始分析或录制前打开自动上传。只上传本批按成绩筛选的 34 代单曲和确认合格的段位，结束后开关自动关闭。仅剪起止的单曲保存在本机，可在「成片」勾选后点「上传所选」。',samePageHelp,'助手逐首填写标题、简介、标签、游戏分区和创作声明。默认由你选封面并手动发布。可在「设置 → B 站投稿」更改。',switchHelp],
+ queue:['上传队列','「只看队列」显示排队、需要检查和待选封面的成片。「继续这条」只发当前一条。「继续队列」会跳过结果不明和需要单独重传的稿件。','扫码确认后会自动继续。等待时可点「暂停等待」，上传时可选「本条后暂停」。进度到 100% 后还要等 B 站确认完成。',switchHelp,pageLimitHelp,'如果资料没填好，请保留投稿页，点该条的「补填信息」恢复预设标签并补填资料。已自行修改的稿件可点「只读复核」。两项都不会重传视频。','「已处理」只结束这条本地待办。确认创作中心没有重复稿件后，才使用「允许重传」并单独点上传。'],
+ results:['已导出的视频','点「打开成片目录」查看 MP4 和同名的投稿信息文件。「首尾预览」可以查看进场黑屏、结算和最后一帧。','显示的谱面和灯色来自实际结算。例如 SPL 表示单人 LEGGENDARIA，HC 是白灯，EXC 是闪灯，FC 是全连。','不符合条件或不能安全出片的结果不会要求逐首确认。想知道具体原因，展开底部的跳过记录。'],
+ uploadSelected:['手动批量上传','勾选成片，点「上传所选」，核对文件列表和发布方式后确认。默认由你逐首选封面并手动发布。','「全选」会勾选当前筛选下所有页中尚未发送的成片。翻页保留勾选，切换「只看队列」或「显示全部」会清除勾选。',samePageHelp,switchHelp,pageLimitHelp,'上传结果不明时，请先核对原投稿页和创作中心。确认没有重复稿件、处理完同页所有稿件后再关闭窗口。点该条的「允许重传」，再单独点「上传」。全选不会勾选已允许重传的成片。'],
+ clear:['清空列表','只从界面移除已结束的记录。不会删除源录像、成片、投稿信息、灯表或每日统计，也不会取消登录。','进行中的任务、未完成的上传和待选封面的稿件受到保护。处理完原稿件后可点「已处理」再清空。'],
+ manualCatalog:['手工补录曲库','用竖线或制表符分隔。谱面可填 SPB、SPN、SPH、SPA、SPL、DPN、DPH、DPA、DPL。等级填 1 到 12，音符数取结算页的 NOTES。','曲师和平台可省略。平台支持 34、INF、34+INF。同名歌曲请补上曲师。每次最多 1000 行。','有错行时整批暂不保存。改好再试，重复内容不会产生第二份。补录仅保存在本机，不会上传给更新网站。'],
+ library:['曲库与灯表','曲库用歌名、谱面和音符数匹配成绩。INF 指 INFINITAS 曲库，收录曲目不代表已适配该版本的录像。','检查更新会并行读取 Tachi、TexTage 和 IIDX.directory。有一个来源可用就能同步，只补充数据，保留已有谱面和灯表。缺歌时可在设置的常规与高级中手工补录。','灯表记录不同谱面在本机的最高灯色。助手会直接读取 CLEAR TYPE 的历史灯与本次结果，无需手动填灯。'],
+ search:['筛选歌曲','用曲名、别名或曲师关键词查找，可同时筛选平台、谱面和灯色。','INF 指 INFINITAS。本版已收录曲目信息，尚未适配 INF 录像。','「INF」包含两边都有的歌。「仅 INF 收录」表示整首歌在 34 代曲库里都没有。选择「有灯记录」只看本机记过灯的谱面。','SP 用一侧键盘，DP 由一人操作两侧键盘。B、N、H、A、L 分别对应 BEGINNER、NORMAL、HYPER、ANOTHER、LEGGENDARIA。'],
+ daily:['每日记录','每天一行，记录检测到的结算、各种灯色、段位合格与实际成片数。灯色次数包括没有升灯的完成记录，因此与成片数可能不同。','点「打开数据目录」找到 daily.csv，即可用表格软件查看。清空成片列表不会移除这些历史记录。'],
+ settings:['设置','这里管理本机账号与数据。正常录制、导入和投稿无需调整高级设置。','遇到识别异常，可在高级设置里检查画面标注，或展开运行日志定位原因。'],
+ posting:['自定义投稿简介','设备和手法会写入新成片的投稿信息。上传该成片时，助手将它们与曲名、谱面和成绩一起填入简介。','两项各最多 60 字。想省略其中一项，清空它再点「保存」即可。','只对保存后新剪出的成片生效。以前的成片、待上传的稿件、已上传的草稿和发布过的视频都会保持原样。'],
+ account:['本机 B 站登录','助手使用独立窗口连接 B 站官方页面，不读取平时浏览器中的账户。','更换账号前，请先保存稿件、关闭助手内的 B 站窗口，再清除助手登录。重新登录后，记得核对自己的投稿合集。'],
+ data:['数据保存在哪里？','打开数据目录后，clips 存放成片和投稿信息，practice.json 保存灯表和任务，daily.csv 保存每日统计。','想备份时先退出助手，再复制整个数据目录。助手运行时请勿移动或编辑内部文件。'],
+ calibrate:['画面标注有什么用？','默认按 IIDX 34 的 16:9 完整画面识别。正常识别时不用设置。更换皮肤、移动轨道或裁切画面后，如果频繁漏掉结算、灯色或曲名，可以试着重新标注。','加载完整录像，取清晰稳定的一帧，选择要识别的内容，在图上拖框并保存。先重标出现问题的区域即可。','新标注从下一次分析起生效，只影响按成绩筛选的单曲。完整单曲和段位用内置规则。原录像和曲库不变，效果变差时可以恢复默认标注。','使用其他版本的 IIDX 时，也可以尝试自行标注画面进行适配，但不保证识别及剪辑效果。'],
+ frame:['选择标注画面','选择或粘贴一段原始录像，点击「加载录像」。拖动时间条或输入秒数，再点「取帧」。','标注游戏画面时选固定轨道。标注结算时，请等动画结束，确保歌名、谱面和灯色清晰可见。'],
+ selection:['框选与保存','先选择要标注的项目。按住鼠标左键拖出一个刚好包住目标的框，再点「保存选区」。每次可更新一个区域。','定位游戏和结算时选固定文字或图案。灯色请包含完整前缀，左侧是历史灯，右侧是本次结果。','曲名、曲师分别框住完整一行，给长歌名留足宽度。物量只框数字，避开 NOTES 字样。','移除只影响当前项目。恢复默认会重置所有自定义区域。'],
+ logs:['运行日志','出现识别、导出或上传失败时，可在这里查看本次启动后的最新操作。','日志可能包含本机路径和歌名。对外分享截图前，请遮住个人信息。']
 };
-if(native){
- $('pickFiles').hidden=false;$('pickOne').hidden=false;
- $('files').value='';$('files').placeholder='选择 MP4 或 MKV，也可粘贴路径，每行一段录像';
- click('pickFiles',async()=>{
-  const files=await api('pick',{multiple:true});if(files?.length)$('files').value=files.join('\n');
- });
- click('pickOne',async()=>{
-  const files=await api('pick');if(files?.length)$('file').value=files[0];
- });
+function help(key){
+ const [title,...copy]=tips[key];$('helpTitle').replaceChildren(icon('help'),title);$('helpBody').replaceChildren();
+ for(const s of copy){
+  if(Array.isArray(s)){
+   const list=element('ol');for(const step of s)list.append(element('li','',step));
+   $('helpBody').append(list);
+  }else $('helpBody').append(element('p','',s));
+ }
+ $('helpDialog').showModal();$('helpDialog').scrollTop=0;
 }
-window.onunhandledrejection=e=>{set('err',e.reason.message);if($('editor').open)alert(e.reason.message)};
-let latest,catalog=[],selected,prevText='',tab=0;
-const names=['未白','HARD CLEAR','EX HARD CLEAR','FULLCOMBO CLEAR'];
-const button=(box,s,fn)=>{let b=document.createElement('button');b.textContent=s;b.onclick=fn;box.append(b);return b};
-let tabs=[...document.querySelectorAll('main section')];
-tabs.forEach((s,i)=>button($('nav'),s.dataset.t,async()=>{
- tab=i;tabs.forEach((a,j)=>{a.hidden=i!==j;$('nav').children[j].classList.toggle('on',i===j)});
- if(i===2&&val('files').trim()&&val('files').split('\n')[0]!==String.raw`E:\完整录像.mp4`)$('file').value=val('files').split('\n')[0];
- if(i===4)set('daily',Object.entries(await api('daily')).reverse().map(([k,v])=>k+'   '+Object.entries(v).map(([l,n])=>l+' '+n).join('   ')).join('\n')||'还没有记录');
-}));
-$('nav').children[location.hash==='#practice'?1:0].click();
-const opts={game:'游戏中 · 固定轨道',result:'结算页 · 固定字样',stage:'段位游玩专属',pass:'段位最终合格',rank:'段位名',title:'结算曲名',dj:'DJ LEVEL',score:'EX SCORE',bp:'BP'};
-names.forEach((s,i)=>{opts['lamp'+i]='本次 '+s;opts['old'+i]='旧灯 '+s});
-for(let c of ['SPB','SPN','SPH','SPA','SPL','DPN','DPH','DPA','DPL'])opts[c]='谱面 '+c;
-for(let [k,v] of Object.entries(opts))$('type').add(new Option(v,k));
-for(let k of ['prev','lamp']){ $(k).add(new Option('未知',-1));names.forEach((s,i)=>$(k).add(new Option(s,i))) }
-function render(rows){
- let box=$('results');box.replaceChildren();
- for(let r of rows){
-  if(!$('all').checked&&['未白','已忽略','没有升灯','等级不符'].includes(r.status))continue;
-  let a=document.createElement('article'),b=document.createElement('b'),s=document.createElement('strong');
-  b.textContent=r.date+'　'+(r.dan||[r.title,r.chart,names[r.lamp]].join(' '))+'　'+Math.floor(r.at/60)+':'+String(Math.floor(r.at%60)).padStart(2,'0');s.textContent=r.status;
-  a.append(b,s);
-  if(!r.out)button(a,'核对',()=>edit(r));else{
-   button(a,'首尾预览',()=>edit(r));
-   button(a,'投稿信息',()=>alert(r.meta.title+'\n'+r.meta.desc+'\n'+r.meta.tags.join(' / ')+'\n游戏分区 · '+(r.meta.group||'不加入合集')+'\n核对“此稿件不生成更新推送”\n'+r.out));
-   if(!latest.noUpload){
-    const send=async(op,params={})=>{set('err','');await api(op,{id:r.id,...params});await refresh()};
-    if(!r.phase)button(a,'上传',()=>send('upload'));
-    if(r.pageOpen)button(a,'查看投稿页',()=>send('focus'));
-    if(r.pageOpen&&['review','uncertain'].includes(r.phase))button(a,'只读复核',()=>send('verify'));
-    if(['review','uncertain','ready','blocked','queued','duplicate','login'].includes(r.phase))button(a,'已处理',()=>{
-     if(confirm('将此条从待办中移除？这只会更新本地记录，不会替你发布。'))return send('handled');
-    });
-    if(!r.pageOpen&&['review','uncertain','done','ready','duplicate'].includes(r.phase))button(a,'允许重传',()=>{
-     if(confirm('请先检查创作中心，确认这条需要重新上传。允许后还要手动点击上传。'))return send('retry',{confirm:true});
-    });
-   }
+for(const b of document.querySelectorAll('button[data-help]')){
+ const key=b.dataset.help;b.classList.add('help');b.title=tips[key][0];b.setAttribute('aria-label',b.title+' 帮助');b.setAttribute('aria-haspopup','dialog');
+ b.onclick=e=>{e.preventDefault();e.stopPropagation();help(key)};
+}
+
+const pages=[...document.querySelectorAll('main>section')];
+const [OFFLINE,RECORD,CLIPS,CATALOG,DAILY,SETTINGS]=pages.map((_,i)=>i);
+const postSlots=['offlinePost','recordPost','resultsPost'];
+
+const prefParts=['Player','Publish','General'];
+function prefTab(name){
+ if(name==='Publish'&&latest?.noUpload)name='Player';
+ for(const key of prefParts){
+  const on=key===name;
+  $('settings'+key).setAttribute('aria-selected',String(on));
+  $('settings'+key).tabIndex=on?0:-1;show('prefs'+key,on);
+ }
+}
+for(const key of prefParts){
+ click('settings'+key,()=>prefTab(key));
+ $('settings'+key).onkeydown=e=>{
+  if(!['ArrowRight','ArrowLeft','Home','End'].includes(e.key))return;
+  e.preventDefault();
+  const names=prefParts.filter(n=>!$('settings'+n).hidden);
+  const next=e.key==='Home'?names[0]:e.key==='End'?names.at(-1):names[(names.indexOf(key)+(e.key==='ArrowRight'?1:-1)+names.length)%names.length];
+  prefTab(next);$('settings'+next).focus();
+ };
+}
+for(const id of ['offlineCriteria','recordCriteria'])click(id,()=>{navigate(SETTINGS);prefTab('Player');$('settingsPlayer').focus()});
+const allLevels=Array.from({length:12},(_,i)=>12-i);
+for(const level of allLevels){
+ const label=element('label'),box=element('input');
+ box.type='checkbox';box.id='level'+level;box.value=String(level);box.setAttribute('aria-label',level+' 级');
+ label.append(box,element('span','',String(level)));$('levelOptions').append(label);
+}
+const basePlayer={mode:'SP',side:'1P',levels:[12,11],minLamp:1,minGrade:'',upgrade:true,record:false};
+const basePublish={autoPublish:false,cover:'recommend',folder:'',join:false,group:'',quiet:false,tags:['IIDX','BEMANI','音游','beatmania','手元']};
+const filterLamps=[3,2,1,-2,-3,-4],lampWords=['FC','闪灯','白灯','蓝灯','绿灯','紫灯'],gradeWords=['AAA','AA','A'];
+let playerDirty=false,publishDirty=false,writingPrefs=false,playerLoaded='',publishLoaded='';
+function playerInput(){
+ return {...(val('captureMode')==='all'?{capture:'all'}:{}),mode:$('modeDP').checked?'DP':'SP',side:$('side2P').checked?'2P':'1P',levels:allLevels.filter(n=>$('level'+n).checked),
+ minLamp:+val('minLamp'),minGrade:val('minGrade'),upgrade:$('upgrade').checked,record:$('recordScore').checked};
+}
+function criteria(p){
+ if(p.capture==='all')return '22–34 代 · 全部完整单曲';
+ const grade=p.minGrade==='AAA'?'仅 AAA':p.minGrade?p.minGrade+' 及以上':'评分不限';
+ const levels=p.levels.length===12?'全部等级':p.levels.length?p.levels.join('、')+' 级':'未选等级';
+ const lamp=p.minLamp===3?'仅 FC':lampWords[filterLamps.indexOf(p.minLamp)]+'及以上';
+ return [p.mode==='DP'?'DP':'SP '+p.side,levels,lamp,grade].join(' · ');
+}
+function repeats(p){
+ return [p.upgrade?'白灯及以上升灯':'',p.record?'AAA 刷分':''].filter(Boolean).join('或');
+}
+function playerForm(){
+ const p=playerInput(),all=p.capture==='all',valid=p.levels.length>0;
+ show('scoreModes',!all);show('scoreThreshold',!all);
+ set('captureHint',all?'仅剪完整单曲，不记录成绩。段位仍需合格。':'22–33 代保留完整单曲。段位合格后整场剪辑（试用）。');
+ show('sideChoice',p.mode==='SP');set('levelCount','已选 '+p.levels.length+' 项');
+ show('levelsError',!valid);set('lampIncludes','包含 '+lampWords.slice(0,filterLamps.indexOf(p.minLamp)+1).join('、'));
+ set('gradeIncludes',p.minGrade?'包含 '+gradeWords.slice(0,gradeWords.indexOf(p.minGrade)+1).join('、'):'包含所有评分');
+ set('playerSummary',criteria(p));
+ set('playerNote',(playerDirty?'尚未保存 · ':'')+(all?'单曲只保存在本机，可在成片页手动上传。':'34 代首条需升灯或升分。'+(repeats(p)?repeats(p)+'时再剪。':'已有成片不再剪。')));
+ $('savePlayer').disabled=!latest||!valid||writingPrefs;
+}
+function tagList(text){
+ const seen=new Set(),tags=[];
+ for(const raw of text.split(/[,，、]/u)){
+  const tag=raw.trim(),fold=tag.toLowerCase();if(!tag||seen.has(fold))continue;
+  seen.add(fold);tags.push(tag);
+ }
+ return tags;
+}
+function publishInput(){
+ const join=$('joinGroup').checked;
+ return {autoPublish:$('autoPublish').checked,cover:$('coverLocal').checked?'local':'recommend',
+  folder:val('coverFolder').trim(),join,group:val('groupName').trim(),quiet:join&&$('quiet').checked,tags:tagList(val('customTags'))};
+}
+function uploadPrefs(r){
+ return !r.phase&&!r.bili?.allowResend?latest.publish||basePublish:r.publishBatch&&r.publish?r.publish:basePublish;
+}
+function publishingText(p=basePublish){
+ const how=p.autoPublish?'自动发布 · '+(p.cover==='local'?'本地图片':'推荐封面'):'仅上传视频，由你发布';
+ return how+' · '+(p.join?'合集「'+(p.group||'未填写')+'」'+(p.quiet?' · 禁止更新推送':''):'不加入合集');
+}
+function uploadPlan(rows){
+ const ids=[],counts=new Map(),items=[];
+ for(const r of rows){
+  const pref=uploadPrefs(r),label=publishingText(pref);
+  if(pref.autoPublish)ids.push(r.id);
+  counts.set(label,(counts.get(label)||0)+1);
+  items.push({file:filename(r.out),label});
+ }
+ const mixed=counts.size>1;
+ return {count:ids.length,params:ids.length?{publishIds:ids}:{},
+  text:[...counts].map(([mode,n])=>n+' 条 · '+mode).join('\n'),
+  files:items.map(x=>mixed?x.file+' · '+x.label:x.file)};
+}
+async function resumeUploads(rows,single=false){
+ if(!rows.length||busy())return;
+ const plan=uploadPlan(rows);
+ if(plan.count){
+  const msg='将沿用排队时保存的设置，其中 '+plan.count+' 条可能直接发布到 B 站。请逐条确认。\n\n'+plan.text;
+  if(!await ask('继续上传并自动发布？',msg,'确认继续并发布',plan.files))return;
+ }
+ return action(single?'resumeOne':'resume',{...(single?{id:rows[0].id}:{}),...plan.params});
+}
+function publishForm(){
+ const p=publishInput(),folder=p.autoPublish&&p.cover==='local',over=p.tags.length>10;
+ const problem=over?'最多 10 个标签':folder&&!p.folder?'请选择封面文件夹':p.join&&!p.group?'请填写完整的合集名称':'';
+ set('publishState',p.autoPublish?'上传后会自动发布':'仅上传视频，由你发布');cls('publishState','warn',p.autoPublish);
+ show('coverChoice',p.autoPublish);show('folderChoice',folder);show('groupChoice',p.join);
+ $('quiet').disabled=!p.join;if(!p.join)$('quiet').checked=false;show('quietHint',!p.join);
+ set('tagCount',p.tags.length+' / 10');cls('tagCount','warn',over);show('tagsError',over);
+ $('customTags').setAttribute('aria-invalid',String(over));
+ set('publishSummary',publishingText(p));
+ set('publishNote',problem||(publishDirty?'尚未保存。':'')+'保存仅影响下次新任务，不会启动上传或发布。');
+ cls('publishNote','warn',!!problem);
+ $('savePublish').disabled=!latest||!!latest.noUpload||!!problem||writingPrefs;
+ $('refreshGroups').disabled=!!latest?.busy||!!latest?.owner;
+}
+click('releaseNotes',async()=>{
+ const releases=await api('changelog'),list=$('releaseList');
+ list.replaceChildren();
+ for(const [i,version] of releases.entries()){
+  const entry=element('details'),notes=element('ul');
+  entry.open=i===0;
+  for(const item of version.notes)notes.append(element('li','',item));
+  entry.append(element('summary','',version.heading),notes);list.append(entry);
+ }
+ set('releaseHint','共 '+releases.length+' 个版本　·　向下滚动查看历史版本');
+ $('releaseDialog').showModal();list.scrollTop=0;
+});
+function renderPreferences(v){
+ set('currentVersion',v.version?'IIDX 白灯录像助手  '+v.version:'IIDX 白灯录像助手');
+ const p=v.player||basePlayer,u=v.publish||basePublish;
+ show('settingsPublish',!v.noUpload);
+ if(v.noUpload&&!$('prefsPublish').hidden)prefTab('Player');
+ const playerKey=JSON.stringify(p),publishKey=JSON.stringify(u);
+ if(!playerDirty&&playerLoaded!==playerKey){
+  $('captureMode').value=p.capture||'auto';
+  $('mode'+p.mode).checked=true;$('side'+p.side).checked=true;
+  for(const n of allLevels)$('level'+n).checked=p.levels.includes(n);
+  $('minLamp').value=String(p.minLamp);$('minGrade').value=p.minGrade;
+  $('upgrade').checked=p.upgrade;$('recordScore').checked=p.record;
+  playerLoaded=playerKey;playerForm();
+ }
+ if(!publishDirty&&publishLoaded!==publishKey){
+  $('autoPublish').checked=u.autoPublish;$(u.cover==='local'?'coverLocal':'coverRecommend').checked=true;
+  $('coverFolder').value=u.folder;$('joinGroup').checked=u.join;$('groupName').value=u.group;$('quiet').checked=u.join&&u.quiet;
+  $('customTags').value=u.tags.join('，');publishLoaded=publishKey;publishForm();
+ }
+ $('refreshGroups').disabled=!!v.busy||!!v.owner;
+ const current=v.activeSettings?.player||p;
+ set('scanScope',current.capture==='all'?'保留原录像。单曲仅剪起止，可手动上传。段位合格后整场出片。':'保留原录像。22–33 代剪完整单曲，34 代按成绩筛选。段位合格后整场出片。');
+ for(const id of ['offlineSummary','recordSummary'])set(id,criteria(current));
+}
+$('prefsPlayer').addEventListener('input',()=>{
+ if(val('captureMode')==='all'&&!playerInput().levels.length){
+  for(const n of latest?.player?.levels||[12,11])$('level'+n).checked=true;
+ }
+ playerDirty=true;playerForm();
+});
+$('prefsPublish').addEventListener('input',()=>{publishDirty=true;publishForm()});
+async function savePreferences(name){
+ if(writingPrefs)return;
+ const isPlayer=name==='Player',value=isPlayer?playerInput():publishInput();
+ const panel=$('prefs'+name);
+ writingPrefs=true;panel.inert=true;playerForm();publishForm();error('');
+ try{
+  const key=name.toLowerCase();
+  await api('save'+name,{[key]:value});
+  if(isPlayer){playerDirty=false;playerLoaded=''}else{publishDirty=false;publishLoaded=''}
+  await refresh();
+  flash((isPlayer?'玩家信息':'投稿设置')+'已保存'+(busy()?'，下一批生效。':'。'));
+ }finally{writingPrefs=false;panel.inert=false;playerForm();publishForm()}
+}
+click('savePlayer',()=>savePreferences('Player'));
+click('savePublish',()=>savePreferences('Publish'));
+click('pickCoverFolder',async()=>{
+ if(!native){$('coverFolder').focus();flash('请在此处粘贴图片文件夹的完整路径。');return}
+ const path=await api('pickFolder');if(path){$('coverFolder').value=path;publishDirty=true;publishForm()}
+});
+async function readGroups(){
+ if(!latest||latest.noUpload||busy())return;
+ const groups=await api('groups');
+ const choices=Array.isArray(groups)?groups.filter(g=>typeof g==='string'&&!!g):[];
+ $('groupChoices').replaceChildren(...choices.map(g=>new Option(g,g)));
+ set('groupHint',choices.length?'已读取 '+choices.length+' 个合集，可输入关键词选择。':'暂未读到合集。可手填完整名称，上传时会核对。');
+}
+click('refreshGroups',readGroups);
+$('joinGroup').addEventListener('change',()=>{
+ if($('joinGroup').checked&&latest?.delivery?.auth==='ready')readGroups().catch(()=>set('groupHint','暂未读到合集，可手填完整名称。'));
+});
+
+function navigate(index){
+ if(!pages[index])return;
+ show('toast',false);tab=index;
+ pages.forEach((s,i)=>{
+  s.hidden=i!==index;
+  const btn=$('nav').children[i];btn.classList.toggle('on',i===index);
+  if(i===index)btn.setAttribute('aria-current','page');else btn.removeAttribute('aria-current');
+ });
+ if(postSlots[index])$(postSlots[index]).append($('postPanel'));
+ show('postPanel',!!postSlots[index]&&!!latest);
+ show('resultsPostCard',index===CLIPS&&!latest?.noUpload);
+ if(latest)renderDelivery(latest);
+ if(index===CLIPS)renderClips(true);
+ if(index===CATALOG){renderLibrary();fetchCatalog().catch(error)}
+ if(index===DAILY)loadDaily().catch(error);
+ if(index===SETTINGS&&files().length&&!val('file'))$('file').value=files()[0];
+ window.scrollTo({top:0});$('nav').children[index].scrollIntoView({block:'nearest',inline:'nearest'});
+}
+pages.forEach((page,i)=>{
+ const b=button($('nav'),page.dataset.t,()=>navigate(i),'',page.dataset.icon);b.dataset.tab=page.dataset.t;
+ if(i===CLIPS){
+  const count=element('span','badge');count.id='clipCount';count.hidden=true;count.setAttribute('aria-hidden','true');b.append(count);
+ }
+});
+click('queueLink',()=>navigate(CLIPS));click('viewClips',()=>navigate(CLIPS));
+click('status',()=>{
+ navigate(latest?.owner?RECORD:latest?.delivery?.active?CLIPS:originTab);
+ if(tab===originTab&&!$('progress').hidden)$('progress').scrollIntoView({block:'nearest'});
+});
+async function openFolder(op){
+ error('');
+ const data=await api(op);
+ if(data?.opened){flash('已打开 '+data.path);return}
+ set('folderReason',(data?.error||'系统没有响应。')+' 可复制下方路径，粘贴到资源管理器地址栏。');
+ $('folderPath').value=data?.path||'';show('folderPath',!!data?.path);show('copyPath',!!data?.path);
+ set('copyPath','复制路径');$('folderDialog').showModal();$('folderPath').select();
+}
+for(const id of ['open','openRecording','openClips'])click(id,()=>openFolder('open'));
+for(const id of ['openData','settingsData'])click(id,()=>openFolder('openData'));
+click('copyPath',async()=>{
+ const el=$('folderPath');el.focus();el.select();
+ let copied=false;
+ try{copied=document.execCommand('copy')}catch{}
+ if(!copied&&navigator.clipboard)try{await navigator.clipboard.writeText(el.value);copied=true}catch{}
+ set('copyPath',copied?'已复制':'请按 Ctrl + C 复制');
+});
+
+// Keep one canonical multiline value for both path entry and the native picker.
+const filename=full=>String(full||'').split(/[\\/]/).pop();
+const pathKey=s=>s.replace(/\//g,'\\').toLowerCase();
+function files(){return val('files').split(/\r?\n/).map(s=>s.trim().replace(/^"|"$/g,'').trim()).filter(Boolean)}
+function unique(paths){
+ const seen=new Set();
+ return paths.filter(f=>{const k=pathKey(f);if(seen.has(k))return false;seen.add(k);return true});
+}
+let editing=!native;
+function fileMode(next){
+ editing=next;
+ const paths=files(),has=paths.length>0,empty=!editing&&!has&&!!native;
+ show('pickArea',empty);show('selectedFiles',!empty);
+ show('manualBox',editing);show('fileList',!empty&&!editing);
+ show('editFiles',!editing&&has);show('addFiles',!!native);
+ show('clearFiles',has);show('orderHint',has&&!editing&&paths.length>1);
+ set('fileTitle',editing?'录像路径':'待剪录像 · '+paths.length+' 段');
+ set('doneEdit',has?'完成':native?'返回':'整理路径');
+ $('fileList').replaceChildren();
+ if(!editing)paths.forEach((f,i)=>{
+  const li=element('li'),info=element('div','fill'),controls=element('div','row move');
+  info.title=f;info.append(element('b','ellipsis',filename(f)),element('small','ellipsis',f));
+  li.append(element('span','idx',i+1),info,controls);
+  for(const [delta,title,glyph] of [[-1,'上移','up'],[1,'下移','down'],[0,'移除','x']]){
+   if(paths.length===1&&delta)continue;
+   const target=i+delta;
+   const b=button(controls,title+' '+filename(f),()=>{
+    if(delta)[paths[i],paths[target]]=[paths[target],paths[i]];else paths.splice(i,1);
+    assignFiles(paths);
+    const next=$('fileList').children[Math.min(target,paths.length-1)];
+    if(next)next.querySelector('button:not([disabled])')?.focus();
+   },'icon-button',glyph,true);
+   b.dataset.fixed=String(target<0||target>=paths.length);
   }
-  if(!r.out&&r.edit?.warning){let n=document.createElement('small');n.textContent=r.edit.warning;a.append(n)}
-  if(r.note){let n=document.createElement('small');n.textContent=r.note;a.append(n)}
-  box.append(a);
- }
- if(!box.children.length)box.textContent='暂无待处理成绩';
+  $('fileList').append(li);
+ });
+ lockControls();
 }
-async function refresh(){
- latest=await api('view');let v=latest;
- $('publishing').hidden=v.noUpload;$('localOnly').hidden=!v.noUpload;
- if(v.noUpload)$('auto').checked=false;
- if(!v.noUpload){
-  const u=v.delivery;
-  const labels={unknown:'未检查登录',checking:'正在检查',login:'请用手机扫码',ready:'登录已验证'};
-  set('auth',labels[u.auth]);$('auth').classList.toggle('ok',u.auth==='ready');
-  $('forget').hidden=!v.desktop;
-  $('upload').disabled=!u.waiting||!!u.check||!!v.busy||v.owner;
-  $('pause').hidden=!u.active;$('pause').disabled=u.paused;
-  set('pause',u.paused?'本条后将暂停':'本条后暂停');
-  set('queueCount','排队 '+u.waiting+'　待核对 '+u.check+'　待选封面 '+u.ready);
-  set('login',u.auth==='ready'?'检查登录':'扫码登录 B 站');
-  if(v.owner)$('auto').checked=!!v.uploadOnExit;
-  if(u.check)set('deliveryHint','请先核对下方成绩中的异常稿件。可在原窗口修正后只读复核，或手动标记已处理。');
-  else if(u.auth==='login')set('deliveryHint','请用哔哩哔哩 App 扫描官方登录页的二维码，在手机确认后点击继续队列。');
-  else set('deliveryHint','每首单独一稿，11、12 级分别加入 IIDX-11、IIDX-12。请在原窗口选封面并手动发布。');
- }
- $('cancel').disabled=!v.busy||!!v.delivery?.active;
- set('counts',v.rows.length+' 次结算　'+v.rows.filter(r=>r.out).length+' 首成片');
- set('obsPort',v.obsPort);
- const rec=v.recording,last=v.lastRecording;
- for(const k of ['begin','pw','exe','auto','scan','login','forget'])$(k).disabled=v.owner||!!v.busy;
- $('end').disabled=!v.owner||!!v.busy;
- const phase=rec?.manual?'手动结束':rec?.remaining!=null?'等待进程恢复 · '+rec.remaining+' 秒后停录':rec?.seen?'已检测到游戏 · '+rec.exe:'等待游戏启动 · '+rec?.exe;
- const result=last?.error||(!last?.total&&last?.file?'没有识别到结算，请核对原录像':last?.total?'本场处理完成 · '+last.total+' 次结算 · 导出 '+last.exported+' 首 · 待核对 '+last.review+' 条':'准备就绪后点击开始');
- set('recordState',v.busy||(rec?'● 已录制 '+Math.floor(rec.elapsed/60)+' 分 '+(rec.elapsed%60)+' 秒　'+phase:result));
- $('recordState').classList.toggle('warning',!v.busy&&!!(last?.error||(last?.file&&!last?.total)));
- set('recordFile',last?.file?'整场录像　'+last.file:'');
- $('openRecording').hidden=!last?.exported||!!v.busy;
- $('importRecording').hidden=!!v.busy||!last?.file||!!last?.total;
- set('status',v.busy||(v.owner?'● 录制中':'待机 · '+v.count+' 张谱面'));
- set('db',v.count+' 张谱面　/　'+v.known+' 条历史记录');
- const nextLogs=v.logs.slice(-6).join('\n');
- if($('logs').textContent!==nextLogs){set('logs',nextLogs);$('logs').scrollTop=$('logs').scrollHeight}
- set('areas','已标注　'+v.areas.map(k=>k==='layout34'?'34 代 SP 预设':opts[k]).join(' · '));
- let txt=JSON.stringify(v.rows);if(txt!==prevText){prevText=txt;render(v.rows)}
- for(const b of $('results').querySelectorAll('button'))b.disabled=!!(v.busy||v.owner)&&!['查看投稿页','投稿信息'].includes(b.textContent);
- if(catalog.length!==v.count)catalog=await api('list');
+function assignFiles(list){
+ const cleaned=unique(list);
+ $('files').value=cleaned.join('\n');fileMode(!cleaned.length&&!native);
+ if(cleaned.length<list.length)flash('相同路径只保留一次。');
 }
-$('all').onchange=()=>render(latest.rows);
-const auto=()=>$('auto').checked;
-for(let k of ['cancel','login','open','openData','pause','update'])click(k,async()=>{set('err','');await api(k);if(k==='update')catalog=[]});
-click('upload',async()=>{set('err','');await api('resume');await refresh()});
-click('forget',async()=>{
- if(confirm('清除本助手的 B 站登录和站点数据？请先保存重要稿件并关闭助手里的 B 站窗口。日常 Edge 不受影响。'))await api('forget',{confirm:true});
+async function choose(multiple){
+ if(!native||busy())return;
+ error('');selecting=true;lockControls();
+ try{
+  const paths=await api('pick',{multiple});
+  if(!paths?.length)return;
+  if(multiple)assignFiles([...files(),...paths]);
+  else{$('file').value=paths[0];invalidateFrame();await loadFile()}
+ }finally{selecting=false;lockControls()}
+}
+show('pickFiles',!!native);show('pickOne',!!native);
+for(const id of ['pickFiles','addFiles'])click(id,()=>choose(true));
+click('pickOne',()=>choose(false));
+for(const id of ['editFiles','manualFiles'])click(id,()=>{fileMode(true);$('files').focus()});
+click('clearFiles',()=>assignFiles([]));
+click('doneEdit',()=>assignFiles(files()));
+$('files').oninput=()=>{lockControls();show('clearFiles',!!files().length);set('doneEdit',files().length?'完成':native?'返回':'整理路径')};
+$('files').onkeydown=e=>{
+ if(e.key==='Escape'){e.preventDefault();assignFiles(files())}
+};
+function toggleDay(open){
+ $('dayBtn').setAttribute('aria-expanded',String(open));
+ show('day',open);show('resetDay',!!val('day')&&open);
+ set('dateText',open?'练习日期':val('day')||'按录像日期记录');
+ if(open)$('day').focus();
+}
+click('dayBtn',()=>toggleDay($('day').hidden));
+click('resetDay',()=>{$('day').value='';toggleDay(false)});
+$('day').onchange=()=>toggleDay(false);
+
+let uploadBatchActive=false;
+const checkedClips=new Set();
+let selectableClips=new Map();
+const auto=()=>!!latest&&!latest.noUpload&&$('auto').checked;
+const checkingOriginal=v=>v?.busy==='复核原投稿页'||v?.busy==='补填原稿件信息';
+const hasOpenDraft=(v,phase)=>v?.rows?.some(r=>r.pageOpen&&!r.uploadIdConflict&&r.phase===phase);
+function lockControls(){
+ const lock=!latest||busy(),recording=!!latest?.owner;
+ for(const id of ['pickFiles','clearFiles','addFiles','files','manualFiles','editFiles','doneEdit','scan','day','dayBtn','resetDay',
+  'pw','exe','begin','obsCheck','auto','login','forget','settingsLogin','update','pickOne','load','show','del','resetAreas','type','file','seek','sec']){
+  $(id).disabled=lock;
+ }
+ const syncing=latest?.busy==='同步曲库';
+ $('update').disabled=lock||!!latest?.catalog?.locked;
+ set('updateLabel',syncing?'同步中…':'检查更新');
+ $('manualCharts').disabled=working;
+ $('importCharts').disabled=lock||!!latest?.catalog?.locked||!val('manualCharts').trim();
+ const postingLock=lock||savingPosting||!!latest?.noUpload;
+ for(const id of ['postingDevice','postingStyle','editPosting','savePosting'])$(id).disabled=postingLock;
+ for(const id of ['postingClose','cancelPosting'])$(id).disabled=savingPosting;
+ show('postingLocked',postingLock&&!savingPosting);
+ const emptyScan=!files().length;
+ $('scan').disabled=lock||emptyScan;cls('scan','empty-scan',emptyScan);
+ $('mark').disabled=lock||!selection||!activeFrame;
+ for(const b of $('fileList').querySelectorAll('button'))b.disabled=lock||b.dataset.fixed==='true';
+ for(const b of $('results').querySelectorAll('[data-change]'))b.disabled=lock;
+ const clearable=!!latest?.rows?.some(r=>r.clearable);
+ $('clearResults').disabled=lock||!clearable||queueOnly;
+ $('clearResults').title=lock?'请等待当前任务结束':queueOnly?'点「显示全部」后再清空列表':clearable?'移除已结束的记录，保留所有文件':latest?.rows?.length?'当前只有未处理完的稿件，暂时无法清空。':'暂无可清空的记录';
+ const u=latest?.delivery||{},review=u.review??Math.max(0,(u.check||0)-(u.uncertain||0));
+ if(u.activePhase==='login'&&u.active)for(const id of ['login','settingsLogin'])$(id).disabled=working;
+ // Focusing another row now switches the selected draft in a shared page.
+ // Keep the current upload and its QR prompt accessible without switching.
+ for(const b of $('results').querySelectorAll('[data-focus-clip]')){
+  const current=u.active===b.dataset.focusClip,locked=u.active?!current:checkingOriginal(latest);
+  b.disabled=working||locked;
+  b.title=locked?'助手正在处理稿件，请稍后再切换。':current?'显示当前投稿窗口，请勿手动切换歌曲。':'在投稿页切换到这条成片对应的稿件';
+ }
+ $('upload').disabled=lock||!u.waiting||!!review||!!checkedClips.size;
+ $('upload').title=review?'请先核对已上传稿件的表单':checkedClips.size?'已勾选成片，请点「上传所选」。取消勾选后可继续队列。':'只上传排队成片，跳过上传结果不明和需要单独重传的稿件';
+ syncClipSelection(lock||!!u.active||!!review);
+ if(review){
+  const independent=new Set((latest.rows||[]).filter(row=>row.canContinueSingle===true).map(row=>row.id));
+  for(const b of $('results').querySelectorAll('[data-resume-one],[data-upload-one]'))
+   b.disabled=lock||!!u.active||!independent.has(b.dataset.resumeOne);
+ }
+ $('pause').disabled=!!latest?.delivery?.paused||working;
+ $('end').disabled=!recording||!!latest?.busy||working;
+ $('cancel').disabled=working||stopping||!!latest?.delivery?.active;
+ show('begin',!recording);show('end',recording);
+}
+async function action(op,params={}){
+ if(working)return;
+ working=true;show('toast',false);error('');lastNotice='';lockControls();
+ try{
+  const result=await api(op,params);
+  if((op==='scan'||op==='begin')&&params.upload)uploadBatchActive=true;
+  if(op==='update')catalogDirty=true;
+  await refresh();return result;
+ }finally{working=false;lockControls()}
+}
+let originTab=OFFLINE,progressHidden=false,progressKey='',awaitingScan=false;
+const stages={start:'准备分析',scan:'扫描录像',recognize:'读取成绩',locate:'定位黑屏与转场',encode:'导出成片',upload:'上传成片',finish:'整理结果'};
+function stamp(seconds){
+ if(seconds==null||!Number.isFinite(+seconds))return '';
+ const n=Math.max(0,Math.floor(+seconds));
+ return [Math.floor(n/3600)||null,Math.floor(n/60)%60,n%60].filter(x=>x!==null).map(t=>String(t).padStart(2,'0')).join(':');
+}
+function reasons(box,rows){
+ box.replaceChildren();
+ for(const r of rows){
+  const item=element('div','reason');
+  const title=r.title&&!r.title.includes('\uFFFD')?r.title:'';
+  const by=element('span','by',[filename(r.file),stamp(r.at),title].filter(Boolean).join(' · '));
+  by.title=r.file||'';
+  item.append(by,element('p','',r.reason||'未满足导出条件'));box.append(item);
+ }
+}
+function drawProgress(p){
+ if(!p||progressHidden){show('progress',false);return}
+ const host=$(originTab===RECORD?'recordProgress':'scanProgress');
+ if($('progress').parentNode!==host)host.append($('progress'));
+ show('progress');
+ const delivery=p.delivery,pending=!!(delivery?.waiting||delivery?.check);
+ const run=p.status==='running',summary={done:p.failed?'部分完成':pending?'剪辑完成，上传待处理':delivery?'剪辑完成':'处理完成',error:'未能完成',cancelled:'已停止'};
+ const n=Number.isFinite(p.percent)?Math.max(0,Math.min(run?99:100,Math.floor(p.percent))):null;
+ const initial=run&&!n&&p.stage==='start';
+ const steps=run&&p.step&&p.steps&&['recognize','locate','encode'].includes(p.stage)?' · '+p.step+' / '+p.steps:'';
+ const stage=p.stage==='upload'&&delivery?.total>1?'在同一投稿页逐首上传':stages[p.stage];
+ set('progressTitle',run?(stage||'正在处理')+steps:summary[p.status]||'处理结果');
+ cls('progressTitle','warn',!run&&(p.status!=='done'||!!p.failed||pending));
+ set('progressFile',[p.total&&p.index?'录像 '+p.index+' / '+p.total:'',filename(p.file)].filter(Boolean).join('　'));
+ show('progressFile',run&&!!$('progressFile').textContent);
+ set('progressPct',initial||n===null||!run&&pending?'':(run&&p.stage==='upload'?'总体 ':'')+n+'%');
+ show('progressTrack',run||n!==null&&!pending);
+ $('progressBar').style.width=(n||0)+'%';
+ cls('progressTrack','pending',run&&(n===null||initial));
+ cls('progressTrack','stopped',!run&&(p.status!=='done'||!!p.failed));
+ if(n===null||initial)$('progressTrack').removeAttribute('aria-valuenow');
+ else $('progressTrack').setAttribute('aria-valuenow',String(n));
+ const noResults=!run&&p.status==='done'&&!p.exported&&!p.skipped&&!p.failed;
+ const delivered=delivery?[
+  delivery.ready?'待手动发布 '+delivery.ready+' 条':'',delivery.submitted?'已提交 '+delivery.submitted+' 条':'',delivery.check?'待检查 '+delivery.check+' 条':'',
+  delivery.waiting?'待上传 '+delivery.waiting+' 条':'',delivery.duplicate?'跳过疑似重复 '+delivery.duplicate+' 条':'',
+  delivery.handled?'已手动处理 '+delivery.handled+' 条':''
+ ].filter(Boolean).join(' · '):'';
+ const note=run?p.message||'':p.status==='cancelled'?'已保留导出完成的视频。':
+  noResults?p.details?.[0]?.reason||'未识别到结算画面，请检查录像是否完整。':
+  p.status==='error'?p.lastError||p.message||'请检查录像。':p.failed?p.lastError||'展开查看失败原因。':
+  pending?'在「成片」查看上传状态，选择要继续的成片。':
+  delivery?.ready?(hasOpenDraft(latest,'ready')?'在「成片」点「查看投稿页」切换到对应稿件，逐首选封面并手动发布。':'请到 B 站核对稿件，逐首选封面并手动发布。'):
+  p.upload&&!p.exported?'本次没有新成片，未发起上传。以前导出的视频可在「成片」中勾选上传。':'';
+ set('progressMessage',stopping&&run?'已请求停止，等待当前步骤结束…':note);
+ show('progressMessage',!!$('progressMessage').textContent);
+ show('cancel',run&&p.stage!=='upload'&&!latest?.delivery?.active);show('dismissProgress',!run);
+ const counts='导出 '+(p.exported||0)+' 条　跳过 '+(p.skipped||0)+' 条　失败 '+(p.failed||0)+' 条';
+ set('progressSummary',counts+(delivered&&!run?'　'+delivered:''));
+ show('progressActions',!run||p.exported>0||p.skipped>0||p.failed>0);
+ show('viewClips',!run&&p.exported>0);
+ const details=p.details||[],key=JSON.stringify(details);
+ if(key!==progressKey){reasons($('progressReasons'),details);progressKey=key}
+ set('detailsTitle',(noResults?'查看录像详情':'查看跳过和失败原因')+'（'+details.length+'）');show('progressDetails',!!details.length);
+ if(!run)stopping=false;
+}
+function startProgress(source){
+ originTab=source;stopping=false;progressHidden=false;
+ $('progressDetails').open=false;
+ drawProgress({status:'running',stage:'start',index:1,total:files().length,file:files()[0],message:'正在读取录像…'});
+ window.scrollTo({top:0});
+}
+click('scan',async()=>{
+ if(busy())return;
+ const input=files();
+ if(!input.length){
+  if(native&&!editing)await choose(true);
+  else{error('请先选择录像或粘贴录像完整路径。');$('files').focus()}
+  return;
+ }
+ assignFiles(input);toggleDay(false);awaitingScan=true;
+ startProgress(OFFLINE);
+ try{await action('scan',{files:files(),date:val('day'),upload:auto()})}
+ catch(e){progressHidden=true;drawProgress();throw e}
+ finally{awaitingScan=false}
 });
-click('import',()=>api('history',{text:val('hist')}));
-click('scan',async()=>{set('err','');if(!val('files').trim())throw Error('请先选择录像');return api('scan',{files:val('files').split(/\r?\n/).filter(x=>x.trim()),date:val('day'),upload:auto()})});
+click('cancel',async()=>{
+ stopping=true;lockControls();
+ try{await action('cancel')}
+ catch(e){stopping=false;lockControls();throw e}
+});
+click('dismissProgress',()=>{progressHidden=true;drawProgress()});
+
+// Credentials are read directly from the field and never stored in browser storage.
+function obsFeedback(text='',ok=false){
+ set('obsFeedback',text);$('obsFeedback').className=ok?'mint':text?'warn':'';
+}
+$('pw').oninput=()=>obsFeedback();
+click('obsDownload',async()=>{
+ if(native)await api('obsDownload');
+ else window.open('https://obsproject.com/zh-cn/download','_blank','noopener,noreferrer');
+});
+click('obsCheck',async()=>{
+ if(busy())return;
+ error('');connecting=true;lockControls();obsFeedback('正在连接 OBS…');
+ try{
+  const data=await api('obsCheck',{password:val('pw')});
+  const version=data?.version?' '+data.version:'';
+  obsFeedback('已连接 OBS'+version+(data?.active?'。OBS 已在录制，请先在 OBS 结束当前录制。':'，可以开始录制。'),true);
+ }catch(e){obsFeedback(e.message);$('pw').value=''}
+ finally{connecting=false;lockControls()}
+});
 click('begin',async()=>{
- set('err','');$('begin').disabled=true;
- try{await api('begin',{password:val('pw'),exe:val('exe'),upload:auto()})}
- finally{$('pw').value='';await refresh()}
+ if(busy())return;
+ const password=val('pw');$('pw').value='';obsFeedback();
+ progressHidden=true;drawProgress();originTab=RECORD;
+ set('recordState','正在连接 OBS…');
+ await action('begin',{password,exe:val('exe').trim(),upload:auto()});
 });
-click('end',async()=>{
- set('err','');$('end').disabled=true;
- try{await api('finish',{upload:auto()})}finally{await refresh()}
-});
-click('openRecording',()=>api('open'));
+click('end',()=>action('finish',{upload:!!latest?.uploadOnExit}));
 click('importRecording',()=>{
- const f=latest.lastRecording.file,files=$('files');
- if(!files.value.trim()||files.value===files.defaultValue)files.value=f;
- else if(!files.value.split(/\r?\n/).includes(f))files.value=files.value.trimEnd()+'\n'+f;
- $('nav').firstChild.click();
+ const f=latest?.lastRecording?.file;
+ if(f){assignFiles([...files(),f]);navigate(OFFLINE)}
 });
-const cv=$('cv'),ctx=cv.getContext('2d');let img,a,base,active,serial=0;
-function draw(){
- ctx.drawImage(img,0,0,960,540);
- if(a){ctx.strokeStyle='#34ffcb';ctx.lineWidth=2;ctx.strokeRect(a[0]*960,a[1]*540,a[2]*960,a[3]*540)}
+let pendingOBS='',answeringOBS=false;
+function renderOBSPrompt(prompt){
+ const dialog=$('obsDialog');
+ if(!prompt){if(dialog.open)dialog.close();pendingOBS='';return}
+ if(dialog.open&&pendingOBS===prompt.id)return;
+ pendingOBS=prompt.id;
+ set('obsCurrent',prompt.current);set('obsWhy',prompt.hint||'');show('obsWhy',!!prompt.hint);
+ show('obsAdjust',prompt.adjustable);
+ if(!dialog.open)dialog.showModal();
 }
-async function seek(){
- let n=++serial,v={f:val('file'),t:+val('sec')};active=null;a=null;
- let pic=new Image();pic.src='data:image/png;base64,'+await api('image',v);await pic.decode();if(n!==serial)return;
- img=pic;active=v;draw()
+async function answerOBS(choice){
+ if(!pendingOBS||answeringOBS)return;
+ answeringOBS=true;
+ try{await api('obsChoose',{id:pendingOBS,choice});$('obsDialog').close();await refresh()}
+ finally{answeringOBS=false}
 }
-click('load',async()=>{$('seek').max=Math.max(0,await api('info',{f:val('file')})-.15);$('sec').value=$('seek').value=0;await seek()});
-click('show',seek);$('seek').oninput=()=>$('sec').value=val('seek');$('seek').onchange=seek;
-function pt(e){let r=cv.getBoundingClientRect();return [(e.clientX-r.left)/r.width,(e.clientY-r.top)/r.height].map(x=>Math.min(1,Math.max(0,x)))}
-cv.onpointerdown=e=>{if(active){cv.setPointerCapture(e.pointerId);base=pt(e)}};
-cv.onpointermove=e=>{if(!base)return;let [x,y]=base,[u,v]=pt(e);a=[Math.min(x,u),Math.min(y,v),Math.abs(x-u),Math.abs(y-v)];draw()};
-cv.onpointerup=cv.onpointercancel=()=>base=null;
-click('mark',async()=>{if(!a||!active)throw Error('请先取帧并拖框');await api('mark',{...active,a,k:val('type')});set('err','已保存 '+opts[val('type')]);await refresh()});
-click('del',()=>api('mark',{k:val('type')}));
-click('new',async()=>{if(!active)throw Error('请先取结算帧');let id=await api('new',{...active,date:val('day')});await refresh();await edit(latest.rows.find(r=>r.id===id))});
-function choices(key){
- let s=$('sel');s.length=0;s.add(new Option('请选择准确谱面',''));let q=val('search').trim().toLowerCase();
- for(let r of catalog)if(r.key===key||(s.length<150&&r.title.toLowerCase().includes(q)))s.add(new Option(r.title+'　'+r.chart+' ★'+r.level+'　'+r.notes+' notes',r.key,false,r.key===key));
+click('obsKeep',()=>answerOBS('keep'));
+click('obsCancel',()=>answerOBS('cancel'));
+click('obsAdjust',()=>answerOBS('adjust'));
+$('obsDialog').oncancel=e=>{e.preventDefault();answerOBS('cancel').catch(error)};
+function renderRecording(v){
+ renderOBSPrompt(v.obsPrompt);
+ set('obsPort',v.obsPort||4455);
+ const rec=v.recording,last=v.lastRecording;
+ const phase=rec?.manual?'请手动结束':rec?.remaining!=null?'等待游戏恢复，'+rec.remaining+' 秒后停录':rec?.seen?'已检测到游戏 · '+rec.exe:'等待游戏启动 · '+rec?.exe;
+ const result=last?.error||(last?.total?'本场处理完成 · 导出 '+(last.exported||0)+' 条 · 跳过 '+(last.skipped||0)+' 条'+(last.failed?' · 失败 '+last.failed+' 条':''):
+   last?.file?'本场没有识别到结算，可尝试离线剪辑。':'请在 OBS 选好包含游戏和手元的场景，确认第一音轨有游戏声音。');
+ const processing=v.busy&&originTab===RECORD&&(v.progress?.status==='running'||/OBS|录制|停录|录像/.test(v.busy));
+ const stopped=!rec&&last?.file&&v.progress?.status==='running';
+ set('recordState',processing?(stopped?'录制已结束，原录像已保留。':v.busy):rec?'已录制 '+stamp(rec.elapsed)+'　'+phase:result);
+ cls('recordState','warning',!processing&&!rec&&(last?.error||last?.file&&!last?.total));
+ cls('recordState','live',rec);
+ set('recordFile',!rec&&last?.file?'原录像　'+last.file:'');
+ set('recordWarning',last?.warning||'');show('recordWarning',!rec&&!!last?.warning);
+ show('importRecording',!rec&&!v.busy&&!!last?.file&&(!last.total||!!last.error));
 }
-$('search').oninput=()=>choices();
+
+// Capture defaults only when opening the editor. View refreshes never replace the draft.
+let savingPosting=false;
+function renderPosting(v){
+ show('postingSettings',!v.noUpload);
+ if(v.noUpload)return;
+ const p=v.posting||{};
+ const summary=[p.device&&'设备 '+p.device,p.style&&'手法 '+p.style].filter(Boolean).join('　·　');
+ set('postingDesc',summary||'可选填设备和手法，留空时不写入新成片的简介。');
+ $('postingDesc').title=summary;
+}
+function postingCounts(){
+ set('postingError','');
+ set('deviceCount',val('postingDevice').length+' / 60 字');
+ set('styleCount',val('postingStyle').length+' / 60 字');
+}
+click('editPosting',()=>{
+ if(!latest||latest.noUpload||busy()||savingPosting)return;
+ $('postingDevice').value=latest.posting?.device||'';
+ $('postingStyle').value=latest.posting?.style||'';
+ postingCounts();$('postingDialog').showModal();$('postingDevice').focus();
+});
+$('postingDevice').oninput=$('postingStyle').oninput=postingCounts;
+$('postingDialog').oncancel=e=>{if(savingPosting)e.preventDefault()};
+$('postingForm').onsubmit=async e=>{
+ e.preventDefault();
+ if(!latest||latest.noUpload||busy()||savingPosting)return;
+ const device=val('postingDevice').trim(),style=val('postingStyle').trim();
+ if(device.length>60||style.length>60){set('postingError','每项最多 60 字，请删减后保存。');return}
+ savingPosting=true;lockControls();set('postingError','');set('savePosting','保存中…');
+ try{
+  const saved=await action('savePosting',{device,style});
+  latest.posting=saved;renderPosting(latest);$('postingDialog').close();
+  flash('投稿简介已保存，只用于之后的新成片。');
+ }catch(err){
+  set('postingError',err.message||'未能保存投稿简介，请重试。');
+ }finally{
+  savingPosting=false;lockControls();set('savePosting','保存');
+ }
+};
+
+// Upload controls are shared by the two entry pages and the independent results page.
+function renderDelivery(v){
+ const enabled=!v.noUpload,u=v.delivery||{};
+ show('publishing',enabled);show('localOnly',!enabled);
+ show('resultsPostCard',enabled&&tab===CLIPS);
+ show('postPanel',!!postSlots[tab]);
+ show('account',enabled);show('forget',enabled&&v.desktop);show('settingsLogin',enabled);
+ if(!enabled){$('auto').checked=false;show('queueBar',false);return}
+ show('autoBox',tab!==CLIPS);show('postHeading',tab===CLIPS);
+ const auth={unknown:'未检查登录',checking:'正在检查登录',login:'等待手机扫码',ready:'登录已验证'};
+ const label=auth[u.auth]||'未检查登录',ready=u.auth==='ready';
+ show('auth',u.auth&&u.auth!=='unknown');set('auth',label);cls('auth','ok',ready);cls('auth','muted',!ready);
+ set('accountDesc',label+'。'+(v.desktop?'登录状态保存在助手自己的窗口中。':'使用独立的 Edge 窗口登录。'));
+ for(const id of ['login','settingsLogin'])set(id,ready?'检查登录':u.auth==='login'?'查看登录窗口':'扫码登录 B 站');
+ cls('login','ready',ready);
+ if(v.owner){uploadBatchActive=!!v.uploadOnExit;$('auto').checked=uploadBatchActive}
+ if(uploadBatchActive&&!v.owner&&!v.busy&&v.progress?.status!=='running'){
+  $('auto').checked=false;uploadBatchActive=false;
+ }
+ const check=u.check||0,wait=u.waiting||0,out=u.ready||0;
+ const canResume=wait&&(v.rows||[]).some(r=>canSelectClip(r)&&['queued','blocked','login'].includes(r.phase));
+ const active=u.active?u.activeMessage||v.busy||'正在上传':'',scanning=u.activePhase==='login';
+ const full=wait&&v.rows?.some(r=>r.phase==='blocked'&&/上限|已满/.test(r.note||''));
+ const hint=scanning?'请在当前投稿窗口扫码，在手机上确认后自动继续。':
+  u.active?'同一投稿页，每首歌独立一稿。自动填表完成前，请勿切换歌曲或关闭页面。':
+  checkingOriginal(v)?'正在处理指定稿件，请勿切换歌曲或关闭投稿页。':
+  u.auth==='login'?'请用哔哩哔哩 App 扫描官方窗口中的二维码，在手机上确认登录。'+(wait?'完成后可单独点「继续这条」。':''):
+  u.unconfirmed?'请先在创作中心核对提交结果。助手不会自动重传或重新提交。':
+  u.review&&hasOpenDraft(v,'cover')?'请保留原投稿页，核对提示后补选封面。助手不会自动提交这条稿件。':
+  u.review&&v.rows?.some(r=>r.canContinueSingle===true)?'原投稿页已关闭，请在创作中心核对已传稿件。其他排队成片可点「继续这条」，只上传所选的一条。':
+  u.review&&!hasOpenDraft(v,'review')&&!hasOpenDraft(v,'prepared')?'已上传的稿件还需核对。请先在 B 站创作中心检查，处理完再到「成片」点「已处理」。':
+  u.review?'视频已经上传。请保留投稿页，在「成片」点该条的「补填信息」。已自行修改的稿件可点「只读复核」或「已处理」。':
+  full?pageLimitHelp:
+  u.uncertain&&tab===CLIPS?u.uncertain+' 条上传结果不明，已跳过以免重复上传。'+(canResume?'其余成片可单独继续或点「继续队列」。':'请核对原投稿页。'):
+  wait&&!canResume&&!u.active&&tab===CLIPS?'需单独处理的成片，请核对后点该条的「继续这条」。':
+  auto()&&tab!==CLIPS?((v.activeSettings?.player||v.player)?.capture==='all'?'本批仅自动上传合格段位，单曲可手动上传。':'本批自动上传 34 代达标单曲和合格段位，22–33 代单曲请手动上传。')+'任务结束后自动关闭。'+publishingText(v.activeSettings?.publish||v.publish):
+  tab===CLIPS&&hasOpenDraft(v,'ready')?'点「查看投稿页」切换到对应稿件。请逐首选封面并手动发布，处理完同页所有稿件后再关闭窗口。':
+  canResume&&tab===CLIPS?'「继续队列」会在同一投稿页逐首添加独立稿件。若达到页面上限，请先处理完当前页。':'';
+ set('deliveryHint',hint);show('deliveryHint',!!hint);
+ const queued=Math.max(0,wait-(scanning?1:0));
+ const progressVisible=tab===originTab&&!progressHidden&&v.progress?.status==='running'&&v.progress.stage==='upload';
+ const flags=[progressVisible?'':active,queued?'排队 '+queued+' 条':'',check?'待检查 '+check+' 条':'',out?'待手动发布 '+out+' 条':''];
+ set('queueCount',flags.filter(Boolean).join(' · '));
+ show('queueBar',!!(u.active||wait||check||out&&tab===CLIPS));
+ show('pause',!!u.active);set('pause',u.paused?'正在暂停':scanning?'暂停等待':u.activePhase==='opening'?'暂停上传':'本条后暂停');
+ show('queueLink',tab!==CLIPS);show('upload',!!canResume&&!u.active&&tab===CLIPS);
+}
+$('auto').onchange=()=>{if(latest)renderDelivery(latest)};
+for(const id of ['login','settingsLogin'])click(id,()=>{
+ const u=latest?.delivery;
+ return u?.active&&u.activePhase==='login'?action('focus',{id:u.active}):action('login');
+});
+click('pause',()=>action('pause'));click('upload',()=>resumeUploads((latest.rows||[]).filter(r=>canSelectClip(r)&&['queued','login','blocked'].includes(r.phase))));
+click('forget',async()=>{
+ if(!await ask('清除助手登录？','请先保存重要稿件并关闭助手内的 B 站窗口。只清除助手中的登录和站点数据，日常浏览器不受影响。','清除登录'))return;
+ $('auto').checked=false;renderDelivery(latest);await action('forget',{confirm:true});
+});
+const lamps={'-4':'紫灯 AC','-3':'绿灯 EC','-2':'蓝灯 C',0:'未白',1:'白灯 HC',2:'闪灯 EXC',3:'全连 FC'};
+const charts=['SPB','SPN','SPH','SPA','SPL','DPN','DPH','DPA','DPL'];
+function empty(box,title,note,link,index=OFFLINE,glyph='film'){
+ const panel=element('div','empty');panel.append(icon(glyph),element('b','',title),element('p','',note));
+ if(link)button(panel,link,()=>navigate(index),'s');
+ box.append(panel);
+}
+function pager(id,total,size,page,change,unit='条'){
+ const holder=$(id);holder.replaceChildren();
+ const max=Math.max(1,Math.ceil(total/size));
+ if(id==='clipPager')show(id,max>1);
+ holder.append(element('span','',total+' '+unit+'　'+(page+1)+' / '+max+' 页'));
+ if(max>1){
+  button(holder,'上一页',()=>change(page-1),'s').disabled=page===0;
+  button(holder,'下一页',()=>change(page+1),'s').disabled=page+1>=max;
+ }
+}
+function meta(r){
+ const m=r.meta;
+ set('metaTitle',m.title);set('metaDesc',m.desc);
+ set('metaTags',(m.tags||[]).join(' / '));
+ set('metaGroup',(m.category||'游戏')+'分区 · '+(m.group||'不加入合集')+(m.quiet?' · 此稿件不生成更新推送':''));
+ set('metaFile',r.out);$('metaDialog').showModal();
+}
+function clipDuration(r){
+ const omit=r.edit?.omit;
+ return r.end-r.start-(omit?omit[1]-omit[0]:0);
+}
+function canSelectClip(r){
+ return !!r.out&&typeof r.id==='string'&&!!r.id&&r.canSelectUpload!==false&&!r.cleared&&!r.uploaded&&!r.submissionAttempted&&!r.bili?.allowResend&&
+  ['','queued','blocked','login'].includes(r.phase??r.bili?.phase??'');
+}
+function syncClipSelection(locked){
+ if(tab!==CLIPS)return;
+ const enabled=!!latest&&!latest.noUpload;
+ show('selectionTools',enabled);show('selectionScope',enabled&&!!latest?.rows?.some(r=>r.out));
+ if(!enabled)return;
+ const count=checkedClips.size,total=selectableClips.size,all=$('selectAllClips');
+ set('selectionScope',(queueOnly?'队列':'')+'所有页共 '+total+' 条可选');
+ all.checked=!!total&&count===total;all.indeterminate=count>0&&count<total;all.disabled=locked||!total;
+ set('selectAllText',all.checked?'取消全选':'全选');
+ $('selectAllLabel').title=(all.checked?'取消勾选':'勾选')+'当前筛选下所有页的 '+total+' 条可上传成片';
+ set('uploadSelected','上传所选（'+count+'）');
+ $('uploadSelected').disabled=locked||!count;
+ $('uploadSelected').title=locked?'请先完成当前任务或核对稿件表单':count?'核对所选文件后上传到 B 站':'先勾选要上传的成片';
+ for(const choice of $('results').querySelectorAll('[data-select-clip]')){
+  const id=choice.dataset.selectClip;
+  choice.checked=checkedClips.has(id);
+  choice.disabled=locked||!selectableClips.has(id);
+ }
+}
+$('selectAllClips').onchange=()=>{
+ checkedClips.clear();
+ if($('selectAllClips').checked)for(const id of selectableClips.keys())checkedClips.add(id);
+ lockControls();
+};
+const selectedRows=()=>[...selectableClips.values()].filter(r=>checkedClips.has(r.id));
+click('uploadSelected',async()=>{
+ const rows=selectedRows();
+ if(!rows.length||$('uploadSelected').disabled)return;
+ const count=rows.length,scope=queueOnly?'只看队列':'全部成片',plan=uploadPlan(rows);
+ const prompt='下方列出了你在「'+scope+'」所有页中勾选的 '+count+' 条成片。只上传这些文件，每条单独一稿。'+
+  (count>1?'\n\n助手会在同一投稿页用「添加视频」逐首添加，分别填写信息，不合并分 P。若达到页面上限，请先处理完当前页。':'')+
+  '\n\n自动填表时请勿切换歌曲。'+(plan.count?'已排队的成片沿用原设置，以下 '+plan.count+' 条可能直接发布。':'')+'\n'+plan.text;
+ if(!await ask(plan.count?'上传所选并自动发布 '+plan.count+' 条？':'上传所选的 '+count+' 条成片到 B 站？',prompt,plan.count?'确认上传并发布':'确认上传 '+count+' 条',plan.files))return;
+ const current=selectedRows();
+ if(tab!==CLIPS||busy()||latest.noUpload||$('uploadSelected').disabled||current.length!==count||
+    current.some((r,i)=>r.id!==rows[i].id||r.out!==rows[i].out||r.phase!==rows[i].phase)){
+  flash('成片状态已变化，请重新核对选择。此次未上传。');return;
+ }
+ await action('uploadSelected',{ids:rows.map(r=>r.id),confirm:true,...plan.params});
+ checkedClips.clear();lockControls();
+});
+function renderClip(r){
+ const row=element('article'),info=element('div','info'),actions=element('div','bar row-actions');
+ row.dataset.id=r.id;
+ if(!latest.noUpload){
+  const choice=element('input','clip-choice');
+  choice.type='checkbox';choice.dataset.selectClip=r.id;choice.disabled=true;
+  choice.setAttribute('aria-label','选择成片 '+filename(r.out));
+  choice.title=canSelectClip(r)?'勾选后可批量上传':r.bili?.allowResend?'已允许重传，请单独上传':
+   r.phase==='uncertain'?'请先核对原稿。确认未上传后，点「允许重传」再单独上传。':'这条成片不可批量上传';
+  choice.onchange=()=>{
+   if(choice.checked&&selectableClips.has(r.id))checkedClips.add(r.id);else checkedClips.delete(r.id);
+   lockControls();
+  };
+  row.append(choice);
+ }
+ info.append(element('b','',r.dan?r.dan+' 合格':r.title||filename(r.out)));
+ const length=stamp(Math.round(clipDuration(r)));
+ const detail=[r.gameVersion?'IIDX '+r.gameVersion:'',r.boundary?'完整单曲':r.chart,r.level?r.level+' 级':'',lamps[r.lamp],r.dj,r.date,length?'时长 '+length:''].filter(Boolean).join('  ·  ');
+ info.append(element('small','',detail));
+ const pending=['uncertain','review','blocked','duplicate','login','cover','unconfirmed','prepared'].includes(r.phase);
+ const done=['ready','done','submitted'].includes(r.phase)||!r.phase;
+ const status=!r.phase?r.bili?.allowResend?'仅限单独上传':'已导出':r.status;
+ row.append(info,element('span','pill '+(pending?'alarm':done?'good':''),status),actions);
+ button(actions,'首尾预览',()=>previewClip(r),'ghost');
+ if(r.meta)button(actions,'投稿信息',()=>meta(r),'ghost');
+ if(!latest.noUpload&&r.uploadIdConflict)
+  row.append(element('small','row-note warn','成片记录编号缺失或重复，为避免传错视频，已暂停这条的上传操作。'));
+ if(!latest.noUpload&&!r.uploadIdConflict){
+  const send=(op,params={})=>action(op,{id:r.id,...params});
+  const change=(name,fn,c='')=>{const b=button(actions,name,fn,c);b.dataset.change='true';return b};
+  if(!r.phase)change('上传',async()=>{
+   const pref=uploadPrefs(r);
+   if(pref?.autoPublish&&!await ask('上传并自动发布这条成片？',publishingText(pref),'确认上传并发布',[filename(r.out)]))return;
+   await send('upload',{waitForLogin:true,...(pref?.autoPublish?{publishIds:[r.id]}:{})});
+  }).dataset.uploadOne=r.id;
+  if(['queued','login','blocked'].includes(r.phase)&&latest.delivery?.active!==r.id)
+   change('继续这条',()=>resumeUploads([r],true)).dataset.resumeOne=r.id;
+  if(r.pageOpen)button(actions,'查看投稿页',()=>send('focus')).dataset.focusClip=r.id;
+  if(r.pageOpen&&['review','uncertain','cover','prepared'].includes(r.phase))change('只读复核',()=>send('verify'));
+  if(r.pageOpen&&['review','uncertain','cover','prepared'].includes(r.phase))change('补填信息',async()=>{
+   const text='助手将切换到「'+(r.meta?.title||filename(r.out))+'」，只补填这条稿件。请勿手动切换歌曲。\n\n助手会设置标题和游戏分区，按本稿设置补填标签、创作声明、合集和推送选项。已有简介会保留，不会重传或发布。';
+   if(await ask('在原投稿页补填信息？',text,'补填信息'))await send('refill',{confirm:true});
+  });
+  if(['review','uncertain','ready','blocked','queued','duplicate','login','cover','prepared','unconfirmed'].includes(r.phase))change('已处理',async()=>{
+   if(await ask('标记为已处理？','请确认已自行处理这份稿件。这将结束本地的上传待办，不会替你发布。','标记已处理'))await send('handled');
+  },'ghost');
+  if(!r.pageOpen&&!r.submissionAttempted&&['review','uncertain','done','ready','duplicate','cover','prepared'].includes(r.phase))change('允许重传',async()=>{
+   if(!await ask('允许重新上传？','请先在 B 站创作中心排除重复稿件。确认后仍然需要单独点「上传」，全选不会勾选它。','允许重传'))return;
+   const fromQueue=queueOnly;
+   await send('retry',{confirm:true});
+   // A reset item leaves the queue filter. Keep its single-upload action in view.
+   if(fromQueue){
+    const position=(latest.rows||[]).filter(item=>item.out).findIndex(item=>item.id===r.id);
+    checkedClips.clear();queueOnly=false;clipPage=Math.max(0,Math.floor(position/clipPageSize));renderClips(true);
+   }
+   [...$('results').querySelectorAll('[data-upload-one]')].find(b=>b.dataset.uploadOne===r.id)?.focus();
+  },'ghost');
+ }
+ if(r.note&&!latest.noUpload&&!(r.phase==='queued'&&r.note==='等待上传'))
+  row.append(element('small','row-note'+(pending?' warn':''),r.note));
+ return row;
+}
+const clipPageSize=20;
+let clipPage=0,clipKey='',skipKey='',queueOnly=false;
+click('queueFilter',()=>{checkedClips.clear();queueOnly=!queueOnly;clipPage=0;renderClips(true)});
+function renderClips(force=false){
+ if(!latest)return;
+ const rows=latest.rows||[],out=rows.filter(r=>r.out),skips=rows.filter(r=>!r.out);
+ show('clipCount',!!out.length);set('clipCount',out.length>99?'99+':out.length);
+ set('counts',out.length+' 条成片 · '+skips.length+' 条跳过记录');
+ if(tab!==CLIPS)return;
+ const box=$('results'),size=clipPageSize;
+ const pending=out.filter(r=>['opening','sending','checking','queued','blocked','login','uncertain','review','ready','submitting','prepared','cover','unconfirmed'].includes(r.phase));
+ const filterable=!latest.noUpload&&pending.length>0&&pending.length<out.length;
+ if(!filterable&&queueOnly){checkedClips.clear();queueOnly=false}
+ show('queueFilter',filterable);
+ set('queueFilter',queueOnly?'显示全部':'只看队列');
+ $('queueFilter').setAttribute('aria-pressed',String(queueOnly));
+ const list=queueOnly?pending:out;
+ selectableClips=new Map((latest.noUpload?[]:list.filter(canSelectClip)).map(r=>[r.id,r]));
+ for(const id of checkedClips)if(!selectableClips.has(id))checkedClips.delete(id);
+ clipPage=Math.max(0,Math.min(clipPage,Math.ceil(list.length/size)-1));
+ const visible=list.slice(clipPage*size,(clipPage+1)*size);
+ const sig=JSON.stringify([visible,list.length,clipPage,latest.noUpload,latest.delivery?.active,queueOnly]);
+ if(sig!==clipKey||force){
+  box.replaceChildren(...visible.map(renderClip));
+  if(!visible.length)empty(box,'暂无成片','在离线剪辑里选择录像，导出的单曲视频会显示在这里。','去选择录像');
+  pager('clipPager',list.length,size,clipPage,n=>{clipPage=n;renderClips(true);window.scrollTo({top:0})});
+  clipKey=sig;
+ }
+ show('all',!!skips.length&&!queueOnly);set('skippedLabel','查看跳过记录（'+skips.length+'）');
+ if($('all').open){
+  const data=skips.map(r=>({file:r.f,at:r.at,title:r.key||r.dan||r.boundary?r.title||r.dan:'',reason:r.reason||r.edit?.warning||r.status||'未满足导出条件'}));
+  const key=JSON.stringify(data);if(skipKey!==key){reasons($('skipped'),data);skipKey=key}
+ }
+ lockControls();
+}
+$('all').ontoggle=()=>renderClips();
+click('clearResults',async()=>{
+ if(!await ask('清空已结束的记录？','将从列表移除已结束的成片和跳过记录。原录像、成片和投稿信息、灯表、每日记录都保留。\n\n待上传、待检查和待选封面的稿件仍会留在列表里。','清空列表'))return;
+ const data=await action('clearResults',{confirm:true});
+ checkedClips.clear();
+ progressHidden=true;drawProgress();clipPage=0;$('all').open=false;renderClips(true);
+ flash('已移除 '+(data?.cleared||0)+' 条记录，保留所有文件。'+(data?.kept?'另保留 '+data.kept+' 条进行中或待处理的稿件。':''));
+});
+
 let activeRow,shotSerial=0;
 async function preview(shot){
- const r=activeRow,sequence=++shotSerial;
- const start=r.out?0:Number(val('start'));
- const omitted=r.edit?.omit;
- const end=r.out?r.end-r.start-(omitted?omitted[1]-omitted[0]:0):Number(val('finish'));
- const score=r.at-(r.out?r.start:0);
- const t={first:start,intro:Math.min(start+3.25,score),score,last:Math.max(start,end-1/60)}[shot];
- if(!Number.isFinite(t)||start<0||end<=start||end>(r.out?r.d+.1:r.d+.001))throw Error('请核对起止时间');
+ const r=activeRow,seq=++shotSerial;
+ const duration=clipDuration(r);
+ const score=r.at-r.start;
+ const t={first:0,intro:Math.max(0,Math.min(3.25,score)),score:Math.max(0,score),last:Math.max(0,duration-1/60)}[shot];
  for(const b of $('timing').querySelectorAll('button'))b.classList.toggle('on',b.dataset.shot===shot);
- set('pictureTime','读取中…');
- const tail=shot==='last'&&(r.out||end>=r.d-.0001);
- const image=await api('image',{f:r.out||r.f,t,tail:!!tail});
- if(sequence!==shotSerial||!$('editor').open)return;
- if(!image){set('pictureTime','此处没有画面');$('pic').removeAttribute('src');return}
- $('pic').src='data:image/png;base64,'+image;
- await $('pic').decode().catch(()=>{});
- if(sequence===shotSerial)set('pictureTime',(r.out?'成片 ':'原片 ')+(tail?'最后一帧':t.toFixed(3)+' 秒'));
+ set('pictureTime','读取中…');cls('selectionArea','busy',true);
+ try{
+  const data=await api('image',{f:r.out,t,tail:shot==='last'});
+  if(seq!==shotSerial||!$('editor').open)return;
+  if(!data)throw Error('此处没有画面');
+  $('pic').src='data:image/png;base64,'+data;await $('pic').decode();
+  if(seq===shotSerial)set('pictureTime',shot==='last'?'成片最后一帧':'成片 '+t.toFixed(3)+' 秒');
+ }catch(e){
+  if(seq===shotSerial){set('pictureTime','无法预览。'+e.message);$('pic').removeAttribute('src')}
+ }finally{if(seq===shotSerial)cls('selectionArea','busy',false)}
 }
-for(const b of $('timing').querySelectorAll('button'))b.onclick=()=>preview(b.dataset.shot);
-async function edit(r){
- activeRow=r;selected=r.id;
- $('fields').hidden=!!r.out;
- set('bind',auto()?'按规则核对、剪辑并上传':'按规则核对并剪辑');
- set('editorTitle',r.out?r.meta.title:'核对这次成绩');
- set('source',r.out||r.f+(r.notes?' · '+r.notes+' NOTES':'')+' · 结算 '+r.at+' 秒 / 总长 '+r.d.toFixed(2)+' 秒');
- const omit=r.edit?.omit;
- const lead=r.edit?.startFrame==null?'':'静音黑屏 '+(r.edit.blackEnd-r.edit.startFrame)+' 帧';
- set('cutNote',[r.edit?.warning,lead,omit?'略过结算等待 '+(omit[1]-omit[0]).toFixed(1)+' 秒':''].filter(Boolean).join(' · '));
- for(let k of ['start','dan','prev','lamp','dj','score','bp'])$(k).value=r[k]??'';
- $('finish').value=r.end;$('search').value=r.title||'';choices(r.key);
- $('pic').removeAttribute('src');$('editor').showModal();await preview(r.out?'last':'score');
+function previewClip(r){
+ activeRow=r;
+ set('editorTitle',r.meta?.title||filename(r.out));set('source',r.out);
+ const omit=r.edit?.omit,lead=r.edit?.startFrame==null?'':'静音黑屏 '+(r.edit.blackEnd-r.edit.startFrame)+' 帧';
+ const source=r.f&&stamp(r.at)?'原片 '+filename(r.f)+' 的 '+stamp(r.at)+' 处结算':'';
+ set('cutNote',[r.edit?.warning,source,lead,omit?'略过结算等待 '+(omit[1]-omit[0]).toFixed(1)+' 秒':''].filter(Boolean).join(' · '));
+ $('pic').removeAttribute('src');$('editor').showModal();return preview('last');
 }
-click('close',()=>$('editor').close());click('skip',async()=>{await api('skip',{id:selected});$('editor').close()});
-click('bind',async()=>{
- await api('bind',{id:selected,key:val('sel'),end:val('finish'),upload:auto(),...Object.fromEntries(['start','dan','prev','lamp','dj','score','bp'].map(k=>[k,val(k)]))});
- $('editor').close();await refresh()
+for(const btn of $('timing').querySelectorAll('[data-shot]'))btn.onclick=()=>preview(btn.dataset.shot);
+$('editor').onclose=()=>{shotSerial++;$('pic').removeAttribute('src')};
+
+// Library search uses a normalized copy. Titles shown on screen always come from the catalog.
+let songPage=0,catalogDirty=true,catalogRequest=null,songKeys=[],arcadeSongs=new Set(),selectionCount='';
+const normalize=s=>String(s??'').normalize('NFKC').toLowerCase().replace(/≡/g,'=').replace(/и/g,'n').replace(/[\s・·’'\x22_-]+/g,'');
+for(const chart of charts)$('chartFilter').add(new Option(chart,chart));
+async function fetchCatalog(){
+ if(!catalogDirty)return;
+ if(catalogRequest)return catalogRequest;
+ catalogDirty=false;
+ catalogRequest=api('list').then(list=>{
+  songKeys=list.map(r=>[r.title,r.artist,...(Array.isArray(r.alias)?r.alias:[])].filter(Boolean).map(normalize).join('\n'));
+  catalog=list;
+  arcadeSongs=new Set(list.filter(r=>!r.platforms||r.platforms.includes('34')).map(r=>r.key.split('-')[0]));
+  if(tab===CATALOG)renderLibrary();
+ }).catch(e=>{catalogDirty=true;throw e}).finally(()=>{catalogRequest=null});
+ return catalogRequest;
+}
+function renderLibrary(){
+ const text=normalize(val('search')),chart=val('chartFilter'),lamp=val('lampFilter'),platform=val('platformFilter');
+ const platformMatch=r=>!platform||(platform==='manual'?r.manual:platform==='exclusive'?
+  r.platforms?.includes('INF')&&!arcadeSongs.has(r.key.split('-')[0]):(r.platforms||['34']).includes(platform));
+ const entries=catalog.filter((r,i)=>platformMatch(r)&&(!text||songKeys[i]?.includes(text))&&(!chart||r.chart===chart)&&(!lamp||(lamp==='lit'?filterLamps.includes(r.lamp):+lamp===r.lamp)));
+ const n=x=>x.toLocaleString('zh-CN');
+ selectionCount=platform||chart||lamp||text?'匹配 '+n(new Set(entries.map(e=>e.key.split('-')[0])).size)+' 首 · '+n(entries.length)+' 张谱面':'';
+ if(latest)renderCatalogStatus(latest);
+ const size=36,rows=document.createDocumentFragment();
+ songPage=Math.max(0,Math.min(songPage,Math.ceil(entries.length/size)-1));
+ for(const r of entries.slice(songPage*size,(songPage+1)*size)){
+  const row=element('tr'),title=element('td'),status=element('td');
+  title.append(element('b','',r.title),element('small','',r.artist));
+  if(filterLamps.includes(r.lamp))status.append(element('span','pill lamp-'+r.lamp,lamps[r.lamp]));
+  else status.append(element('span','muted','—'));
+  const platformText=[...(r.platforms||['34']),...(r.manual?['补录']:[])].join(' / ');
+  row.append(title,element('td','',platformText||'—'),element('td','',r.chart),element('td','',r.level+' 级'),element('td','',r.notes),status);
+  rows.append(row);
+ }
+ $('songList').replaceChildren(rows);
+ show('library',!!entries.length);show('noSongs',!entries.length);
+ set('noSongs',catalog.length?'没有匹配的谱面，试试其他曲名或筛选条件。':catalogRequest||catalogDirty?'正在加载曲库…':'曲库为空，点击「检查更新」获取最新谱面。');
+ pager('songPager',entries.length,size,songPage,n=>{songPage=n;renderLibrary();window.scrollTo({top:0})},'张谱面');
+}
+for(const id of ['search','platformFilter','chartFilter','lampFilter'])$(id).oninput=()=>{songPage=0;renderLibrary()};
+click('update',()=>action('update'));
+$('manualCharts').oninput=()=>{show('manualResult',false);lockControls()};
+click('importCharts',async()=>{
+ if(busy()||!val('manualCharts').trim())return;
+ const output=$('manualResult');
+ try{
+  const r=await action('importCharts',{text:val('manualCharts')});
+  $('manualCharts').value='';output.classList.remove('warn');
+  output.textContent='已保存 · 新增 '+r.added+' 张 · 补充 '+r.updated+' 张 · 重复 '+r.duplicates+' 张'+(r.conflicts?'。存在同谱面差异，保留旧记录。':'');
+ }catch(e){output.textContent=e.message;output.classList.add('warn')}
+ show('manualResult',true);lockControls();
 });
-refresh();setInterval(refresh,1800);
-</script></html>
+function renderCatalogStatus(v){
+ const c=v.catalog,report=c?.result,box=$('sourceStatus');
+ const n=x=>(x??0).toLocaleString('zh-CN');
+ set('db',selectionCount||(c?n(c.songs)+' 首 · ':'')+n(v.count)+' 张谱面 · '+n(v.known)+' 条本机灯色记录');
+ const active=v.busy==='同步曲库';
+ show('sourceStatus',active||!!report?.sources||!!c?.locked);
+ if(c?.locked){box.textContent='个人曲库读入失败，暂用内置曲库。请检查数据目录里的个人曲库文件。';return}
+ if(active){box.textContent='正在检查三个来源，任一可用即可更新…';return}
+ if(!report?.sources)return;
+ const summary=report.error?'未能同步，已保留原曲库。':'新增 '+n(report.added)+' 张 · 补充 '+n(report.updated)+' 张';
+ const detail=report.sources.map(s=>s.name+' '+(s.ok?'✓':s.error||'不可用')).join('　');
+ box.replaceChildren(element('span','',summary),element('small','',detail));
+}
+let dailyPending=false,dailyRequest=null;
+async function loadDaily(){
+ const holder=$('daily');
+ if(latest?.busy||latest?.owner){
+  dailyPending=true;holder.replaceChildren();
+  empty(holder,'正在处理任务','任务结束后将自动更新每日记录。',null,OFFLINE,'calendar');return;
+ }
+ dailyPending=false;
+ if(dailyRequest)return dailyRequest;
+ dailyRequest=api('daily').then(report=>{
+  const days=Object.keys(report).sort().reverse();
+  holder.replaceChildren();
+  if(!days.length){empty(holder,'还没有练习记录','分析录像后，就可以在这里按日期查看成绩和成片数。','去选择录像',OFFLINE,'calendar');return}
+  const wrap=element('div','scroll-x'),table=element('table'),head=table.createTHead().insertRow(),body=table.createTBody();
+  const fields=['结算','紫灯','绿灯','蓝灯','白灯','闪灯','全连','合格','成片'];
+  for(const name of ['练习日期',...fields])head.append(element('th','',name==='合格'?'段位合格':name));
+  for(const day of days){
+   const tr=body.insertRow(),counts=report[day];
+   tr.insertCell().textContent=day;
+   for(const key of fields)tr.insertCell().textContent=counts[key]??0;
+  }
+  wrap.append(table);holder.append(wrap);
+ }).finally(()=>{dailyRequest=null});
+ return dailyRequest;
+}
+
+// Advanced calibration. Every selection belongs to a specific, successfully loaded frame.
+const opts={game:'游戏中 · 固定轨道',result:'结算页 · 固定字样',title:'结算曲名',artist:'曲师',notes:'物量 · NOTES 数字',dj:'DJ LEVEL',score:'EX SCORE',bp:'BP'};
+for(const i of [0,1,2,3]){opts['lamp'+i]='本次 · '+lamps[i];opts['old'+i]='历史 · '+lamps[i]}
+for(const chart of charts)opts[chart]='谱面 · '+chart;
+for(const [k,label] of Object.entries(opts))$('type').add(new Option(label,k));
+const cv=$('cv'),ctx=cv.getContext('2d');
+let fileDuration=0,frameSerial=0,activeFrame,frame,selection,anchor;
+function drawFrame(){
+ ctx.clearRect(0,0,cv.width,cv.height);
+ if(!frame)return;
+ ctx.drawImage(frame,0,0,cv.width,cv.height);
+ if(selection){
+  const rect=selection.map((x,i)=>x*(i%2?cv.height:cv.width));
+  ctx.lineWidth=3;ctx.strokeStyle='#5bffcd';ctx.fillStyle='#56fdc829';
+  ctx.fillRect(...rect);ctx.strokeRect(...rect);
+ }
+}
+function invalidateFrame(reset=true){
+ frameSerial++;activeFrame=frame=selection=anchor=null;
+ if(reset){fileDuration=0;$('sec').value=$('seek').value=0;$('seek').max=100}
+ set('cvPlaceholder','先加载录像，再拖动时间条取帧');show('cvPlaceholder');
+ drawFrame();lockControls();
+}
+function mediaPath(){return val('file').trim().replace(/^"|"$/g,'')}
+async function loadFile(){
+ const f=mediaPath();
+ if(!f){$('file').focus();throw Error('请先选择录像或粘贴录像完整路径。')}
+ error('');invalidateFrame(false);const serial=frameSerial;
+ set('cvPlaceholder','正在读取录像…');
+ try{
+  if(!fileDuration){
+   const duration=await api('info',{f});
+   if(serial!==frameSerial)return;
+   if(!Number.isFinite(+duration)||duration<=0)throw Error('没有读到录像时长。');
+   fileDuration=+duration;$('seek').max=$('sec').max=Math.max(0,fileDuration-.15);
+  }
+  const t=Math.max(0,Math.min(+val('sec')||0,+$('seek').max));
+  $('seek').value=$('sec').value=t;
+  const data=await api('image',{f,t});
+  if(serial!==frameSerial)return;
+  if(!data)throw Error('没有读到这帧画面，请选择其他时间。');
+  const img=new Image();img.src='data:image/png;base64,'+data;await img.decode();
+  if(serial!==frameSerial)return;
+  frame=img;activeFrame={f,t};show('cvPlaceholder',false);drawFrame();lockControls();
+ }catch(e){
+  if(serial===frameSerial){set('cvPlaceholder','取帧失败，请检查路径或选择其他时间。');throw e}
+ }
+}
+$('file').oninput=()=>invalidateFrame();
+$('seek').oninput=()=>{$('sec').value=val('seek');invalidateFrame(false)};
+$('seek').onchange=guarded(loadFile);
+$('sec').oninput=()=>invalidateFrame(false);
+for(const id of ['file','sec'])$(id).onkeydown=guarded(e=>{if(e.key==='Enter'&&!busy())return loadFile()});
+click('load',loadFile);click('show',loadFile);
+function point(e){
+ const rect=cv.getBoundingClientRect();
+ return [(e.clientX-rect.left)/rect.width,(e.clientY-rect.top)/rect.height].map(x=>Math.min(1,Math.max(0,x)));
+}
+cv.onpointerdown=e=>{
+ if(!activeFrame||busy()||e.button!==0)return;
+ cv.setPointerCapture(e.pointerId);anchor=point(e);selection=null;drawFrame();lockControls();
+};
+cv.onpointermove=e=>{
+ if(!anchor)return;
+ const [x,y]=anchor,[u,v]=point(e);
+ selection=[Math.min(x,u),Math.min(y,v),Math.abs(x-u),Math.abs(y-v)];drawFrame();
+};
+cv.onpointerup=cv.onpointercancel=()=>{
+ anchor=null;
+ if(selection&&(selection[2]<.009||selection[3]<.009)){selection=null;drawFrame();flash('选区太小，请重新拖框。')}
+ lockControls();
+};
+function resetSelection(){selection=anchor=null;drawFrame();lockControls()}
+click('mark',async()=>{
+ if(!selection||!activeFrame)throw Error('请先在预览画面中拖框。');
+ const k=val('type');await action('mark',{...activeFrame,a:selection,k});
+ resetSelection();flash('已保存标注 '+opts[k]);
+});
+click('del',async()=>{
+ const k=val('type');
+ if(!await ask('移除「'+opts[k]+'」标注？','移除后可能无法识别此区域。可以重新框选，或恢复全部默认标注。','移除标注'))return;
+ await action('mark',{k});resetSelection();flash('已移除标注 '+opts[k]);
+});
+click('resetAreas',async()=>{
+ if(!await ask('恢复默认标注？','全部自定义标注将替换成 IIDX 34 的默认布局。录像、成片、灯表和练习记录不受影响。','恢复默认'))return;
+ await action('resetAreas',{confirm:true});resetSelection();flash('已恢复默认标注。');
+});
+
+// A newer reply wins if a user action overlaps the periodic poll.
+let requestSerial=0,appliedSerial=0,lastNotice='',wasOffline=false;
+function renderStatus(v){
+ const p=v.progress,recording=!!v.owner,active=!!v.busy;
+ const scanning=p?.status==='running';
+ const label=recording?'正在录制':v.delivery?.activePhase==='login'?'等待扫码':scanning?(stages[p.stage]||'处理中')+(p.percent?' · '+Math.min(99,Math.floor(p.percent))+'%':''):
+  v.delivery?.active?'正在上传':active?(v.busy.length>11?'正在处理':v.busy):'就绪';
+ set('statusText',label);cls('status','recording',recording);cls('status','active',!recording&&active);
+ $('status').disabled=!(recording||scanning||v.delivery?.active);
+ $('status').title=recording?'返回开练':v.delivery?.active?'查看上传队列':scanning?'返回处理进度':'';
+}
+function updateProgress(v,prev){
+ const p=v.progress;
+ const started=p?.status==='running'&&prev?.progress?.status!=='running';
+ const fromOBS=(prev?.owner&&!v.owner&&!!p)||(v.lastRecording?.file&&v.lastRecording.file!==prev?.lastRecording?.file);
+ const initial=!!p&&!prev;
+ if(started||fromOBS||initial){
+  if(fromOBS||initial&&v.lastRecording?.file&&filename(v.lastRecording.file)===p.file)originTab=RECORD;
+  progressHidden=false;stopping=false;$('progressDetails').open=false;
+ }
+ if(p||!awaitingScan)drawProgress(p);
+ const ended=prev?.progress?.status==='running'&&p&&p.status!=='running';
+ if((started||fromOBS||ended)&&tab===originTab&&!progressHidden&&p){
+  requestAnimationFrame(()=>{if(tab===originTab&&!$('progress').hidden)$('progress').scrollIntoView({block:'nearest'})});
+ }
+}
+async function refresh(){
+ const serial=++requestSerial;
+ let v;
+ try{v=await api('view')}
+ catch(e){
+  if(serial<appliedSerial)return;
+  set('statusText','连接中断');wasOffline=true;throw e;
+ }
+ if(serial<appliedSerial)return;
+ appliedSerial=serial;
+ if(wasOffline){wasOffline=false;error('')}
+ const prev=latest;latest=v;
+ if(v.owner)originTab=RECORD;
+ if(v.catalog?.revision!==prev?.catalog?.revision||v.count!==prev?.count||v.known!==prev?.known||prev?.busy&&!v.busy&&(prev.progress?.status==='running'||/曲库/.test(prev.busy)))catalogDirty=true;
+ renderCatalogStatus(v);
+ set('logs',(v.logs||[]).slice().reverse().join('\n')||'还没有运行日志。');
+ const labels=(v.areas||[]).map(k=>k==='layout34'?'IIDX 34 预设':opts[k]).filter(Boolean);
+ set('areas',labels.length?'当前标注　'+labels.join(' · '):'暂无标注，可恢复默认标注。');
+ const message=v.notice?.message||'';
+ if(message&&message!==lastNotice){
+  if(v.notice.type==='error'){
+   if(!v.lastRecording?.error||tab!==RECORD)error(message);
+  }else if(v.progress?.details?.[0]?.reason!==message)flash(message);
+ }else if(!message&&v.delivery?.auth==='unknown'&&['login','checking'].includes(prev?.delivery?.auth)){
+  flash('尚未确认登录。如需上传，请重新打开扫码窗口。');
+ }
+ lastNotice=message;
+ updateProgress(v,prev);renderStatus(v);
+ renderPreferences(v);renderRecording(v);renderDelivery(v);renderPosting(v);renderClips();lockControls();
+ if(!v.busy&&!v.owner&&tab===DAILY&&(dailyPending||prev?.busy))loadDaily().catch(error);
+ if(catalogDirty&&(!prev||!v.busy&&!v.owner))await fetchCatalog();
+}
+async function poll(){
+ try{await refresh()}catch(e){if(!$('err').textContent)error(e)}
+ finally{setTimeout(poll,latest?.busy||latest?.owner||working?450:1650)}
+}
+fileMode(!native);navigate(location.hash==='#practice'?RECORD:OFFLINE);
+poll();
+</script>
+</body>
+</html>

@@ -1,6 +1,6 @@
 'use strict';
 const {OBSWebSocket}=require('obs-websocket-js');
-const fs=require('node:fs');
+const fs=require('node:fs'),path=require('node:path');
 const {execFile}=require('node:child_process');
 const {promisify}=require('node:util');
 const task=promisify(execFile);
@@ -46,7 +46,40 @@ class Recording{
  constructor({port,log,onExit,onInterrupted,createSocket=()=>new OBSWebSocket(),timeout=10000}){
   Object.assign(this,{port,log,onExit,onInterrupted,createSocket,timeout});this.session=null;
  }
- call(s,name){return bounded(s.ws,s.ws.call(name),this.timeout)}
+ call(s,name,args){
+  if(s.released)throw Error('OBS 连接已断开，请检查 OBS 输出设置');
+  return bounded(s.ws,s.ws.call(name,args),this.timeout)
+ }
+ connectionError(err){
+  if(err.code===4009||/authentication/i.test(err.message))
+   return Error('OBS 密码不正确。请在「工具 → WebSocket 服务器设置 → 显示连接信息」复制服务器密码。');
+  if(/ECONNREFUSED|connect failed|closed before|OBS 连接已断开|timeout|响应超时/i.test(err.message))
+   return Error('连接不到本机 OBS。请打开 OBS，在顶部「工具 → WebSocket 服务器设置」开启服务器，确认端口为 '+this.port+' 后应用。');
+  return err;
+ }
+ async explain(err){
+  const translated=this.connectionError(err);
+  if(this.port!==4455||!/^连接不到本机 OBS/.test(translated.message))return translated;
+  try{
+   const active=await running('obs64.exe');
+   const found=[path.join(process.env.ProgramFiles||'','obs-studio','bin','64bit','obs64.exe'),
+    ...['C','D','E','F'].map(x=>x+':/Steam/steamapps/common/OBS Studio/bin/64bit/obs64.exe')].some(file=>fs.existsSync(file));
+   const status=active?'已检测到 OBS 正在运行，但本机 WebSocket 端口没有响应。':found?'检测到本机已安装 OBS，请先启动它。':'未检测到正在运行的 OBS。若尚未安装，请点「下载 OBS」。';
+   return Error(status+'在 OBS 顶部「工具 → WebSocket 服务器设置」开启服务器，确认端口为 '+this.port+' 后点「应用」。');
+  }catch{return translated}
+ }
+ // A probe has no ownership of recording or replay buffer state.
+ async check({password}={}){
+  if(this.session)throw Error('当前正在录制或连接 OBS');
+  const ws=this.createSocket();
+  try{
+   await bounded(ws,ws.connect('ws://127.0.0.1:'+this.port,password||undefined),this.timeout);
+   const v=await this.call({ws},'GetVersion');
+   const r=await this.call({ws},'GetRecordStatus');
+   return {ok:true,version:v.obsVersion||'',active:!!r.outputActive};
+  }catch(err){throw await this.explain(err)}
+  finally{await ws.disconnect().catch(()=>{})}
+ }
  get active(){return !!this.session?.owns}
  get waitedForGame(){
   const s=this.session;
@@ -64,7 +97,7 @@ class Recording{
   s.owns=false;clearInterval(s.timer);s.timer=null;
   s.ws.disconnect().catch(()=>{});
  }
- async start({password,exe}){
+ async start({password,exe,beforeRecord}){
   if(this.session)throw Error('已有 OBS 会话');
   exe=String(exe||'').trim();
   if(exe&&!/^[\w .()-]+\.exe$/i.test(exe))throw Error('只填进程名，例如 spice64.exe，留空时手动结束');
@@ -91,6 +124,15 @@ class Recording{
    await bounded(ws,ws.connect('ws://127.0.0.1:'+this.port,password||undefined),this.timeout);
    if((await this.call(s,'GetRecordStatus')).outputActive)throw Error('OBS 已有录制，本程序不会停止它。请结束后离线导入。');
    if(this.session!==s)throw Error('OBS 连接已断开');
+   if(beforeRecord){
+    const call=(name,args)=>this.call(s,name,args);
+    const options=await beforeRecord(call,s.ws);
+    if(!options){this.release(s);this.log('取消本次开练，未开始录制。');return false}
+    if(this.session!==s)throw Error('OBS 连接已断开');
+    if((await call('GetRecordStatus')).outputActive)throw Error('OBS 已有录制，本程序不会停止它。');
+    if(options.name&&(await call('GetProfileList')).currentProfileName!==options.name)throw Error('OBS 配置已变化，未开始录制。');
+    s.video=options;
+   }
    await this.call(s,'StartRecord');
    if(this.session!==s)throw Error('OBS 连接丢失，请检查录制状态');
    s.owns=true;s.started=performance.now();
@@ -108,9 +150,7 @@ class Recording{
    void this.poll(s);
   }catch(e){
    this.release(s);
-   if(e.code===4009||/authentication/i.test(e.message))throw Error('OBS WebSocket 密码不正确，请核对 OBS 工具菜单中的服务器设置');
-   if(!s.started&&/ECONNREFUSED|connect failed|closed before|OBS 连接已断开/i.test(e.message))throw Error('无法连接 OBS，请先打开 OBS 并启用 WebSocket，端口 '+this.port);
-   throw e;
+   throw s.started||/^OBS 调整未完成/.test(e.message)?e:await this.explain(e);
   }
  }
  async poll(s){

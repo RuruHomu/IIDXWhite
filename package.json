@@ -1,6 +1,6 @@
 {
   "name": "iidx-white",
-  "version": "1.0.0-beta.1",
+  "version": "1.3.0-beta.2",
   "private": true,
   "dependencies": {
     "@ffmpeg-installer/ffmpeg": "1.1.0",
@@ -13,6 +13,6 @@
     "tesseract.js": "6.0.1"
   },
   "scripts": {
-    "test": "node --test test/cuts.test.cjs test/recording.test.cjs test/bili/form.test.cjs test/bili/queue.test.cjs"
+    "test": "node --test --test-concurrency=3 test/*.test.cjs test/bili/*.test.cjs test/qa34/*.test.cjs"
   }
 }

@@ -1,5 +1,5 @@
 'use strict';
-// IIDX 34 / 1P. Fine scans use a common 60 Hz timeline in two short windows.
+// IIDX 34. Fine scans use a common 60 Hz timeline in two short windows.
 // Start is inclusive, end is exclusive. Keep both as frame numbers until export.
 const fs = require('node:fs');
 const path = require('node:path');
@@ -59,11 +59,17 @@ async function windowAt(file, start, length) {
     (_,i)=>raw.subarray(i*N,(i+1)*N))};
 }
 
-function black(pic) {
+// Camera overlays can persist through loading and the final transition.
+// Try the full picture first. Each fallback removes a single bounded area
+// of the lower edge, keeping the title, playfield and transition centre.
+const masks=Object.freeze({__proto__:null,left:[0,66,57],right:[94,160,57],center:[42,118,56]});
+function black(pic,mask) {
   // PASELI / credits remain visible at the bottom even on the black screen.
-  const area = W*(H-4);
+  const [x0,x1,y0]=masks[mask]||[0,0,H];
+  const area = W*(H-4)-(x1-x0)*Math.max(0,H-4-y0);
   let sum=0, bright=0;
-  for (let i=0; i<area; i++) {
+  for (let i=0; i<W*(H-4); i++) {
+    if (i>=y0*W&&i%W>=x0&&i%W<x1) continue;
     sum += pic[i];
     if (pic[i]>10 && ++bright>area*.001) return false;
     if (sum>area*.85) return false;
@@ -71,10 +77,10 @@ function black(pic) {
   return true;
 }
 
-function findBlack({frames,offset},gameFrame) {
+function blackInterval({frames,offset},gameFrame,mask) {
   let mark = -1, chosen;
   for (let i=0; i<=frames.length; i++) {
-    if (i<frames.length && black(frames[i])) {
+    if (i<frames.length && black(frames[i],mask)) {
       if (mark<0) mark=i;
     } else if (mark>=0) {
       // A fade-to-black must actually open into the playfield, not simply
@@ -89,28 +95,48 @@ function findBlack({frames,offset},gameFrame) {
   }
   return chosen;
 }
-
-function difference(pic, ref) {
-  let sum=0;
-  for (let i=0; i<N; i++) sum += Math.abs(pic[i]-ref[i]);
-  return sum/N;
+function findBlack(window,gameFrame) {
+  const hit=blackInterval(window,gameFrame);
+  if (hit) return hit;
+  for (const mask of Object.keys(masks)) {
+    const found=blackInterval(window,gameFrame,mask);
+    if (found) return {...found,mask};
+  }
 }
 
-function findTransition({frames,offset},after,ref=reference()) {
+function difference(pic, ref, mask) {
+  const [x0,x1,y0]=masks[mask]||[0,0,H];
+  let sum=0;
+  for (let i=0; i<N; i++) {
+    if (i>=y0*W&&i%W>=x0&&i%W<x1) continue;
+    sum += Math.abs(pic[i]-ref[i]);
+  }
+  return sum/(N-(x1-x0)*(H-y0));
+}
+
+function transition({frames,offset},after,ref,mask) {
   // The character is still a silhouette at the beginning of the wipe.
   // Match the illustrated pose and moving side lights, not just the logo.
   let best, streak=0;
   for (let i=0; i<frames.length; i++) {
-    const error=difference(frames[i],ref);
+    const error=difference(frames[i],ref,mask);
     streak = error<9 ? streak+1 : 0;
-    if (offset+i<=after || streak<5 || error>4.5) continue;
+    if (offset+i<=after || streak<5 || error>(mask?2.5:4.5)) continue;
     if (!best || error<best.error)
       best = {last:offset+i, error, end:offset+i+1};
   }
   return best;
 }
+function findTransition(window,after,ref=reference()) {
+  const hit=transition(window,after,ref);
+  if (hit) return hit;
+  for (const mask of Object.keys(masks)) {
+    const found=transition(window,after,ref,mask);
+    if (found) return {...found,mask};
+  }
+}
 
-async function refine(file, duration, hit) {
+async function refine(file, duration, hit, observed) {
   const game = hit.gameStart;
   const finalResult = hit.resultLast ?? hit.end;
   let intro;
@@ -132,7 +158,8 @@ async function refine(file, duration, hit) {
   const edit = {
     version:CUT_VERSION,gameStart:game,resultFirst:hit.first,resultLast:finalResult,
     blackStart:intro?.start,blackEnd:intro?.exit,startFrame,
-    lastFrame:outro?.last,matchError:outro && +outro.error.toFixed(4)
+    lastFrame:outro?.last,matchError:outro && +outro.error.toFixed(4),
+    headMask:intro?.mask,tailMask:outro?.mask
   };
   const warnings=[];
   if (!intro?.complete) warnings.push('未找到完整进场黑屏');
@@ -147,7 +174,10 @@ async function refine(file, duration, hit) {
   edit.warning=warnings.join('，');
   // A recording may start on the actual black screen with less than four
   // seconds of lead-in. Require the full run and at least two result samples.
-  const valid = hit.validRun===undefined ? hit.ok : hit.validRun && hit.n>=2;
+  // A single coarse result hit is also safe if a denser scan independently
+  // identified the same chart and lamp in at least two separate frames.
+  const repeated=hit.n>=2||hit.n===1&&observed?.sure===true&&observed.resultSamples>=2;
+  const valid = hit.validRun===undefined ? hit.ok : hit.validRun && repeated;
   return {start,end,edit,ok:!!valid && !warnings.length};
 }
 
@@ -157,11 +187,11 @@ async function checkOutput(file,edit,audio=true) {
   if (!edit || edit.manual || ![CUT_VERSION,'34-switch-1'].includes(edit.version)) return;
   if (edit.blackStart!=null) {
     const head=await decode(file,['-t','0.15'],scale);
-    if (head.length<N || !black(head.subarray(0,N))) return '成片首帧未保留黑屏';
+    if (head.length<N || !black(head.subarray(0,N),edit.headMask)) return '成片首帧未保留黑屏';
   }
   if (edit.lastFrame!=null) {
     const tail=await decode(file,['-sseof','-0.4'],scale);
-    if (tail.length<N || difference(tail.subarray(-N),reference())>edit.matchError+1.2)
+    if (tail.length<N || difference(tail.subarray(-N),reference(),edit.tailMask)>edit.matchError+1.2)
       return '成片末帧与参考转场不符';
   }
   if (audio && edit.startFrame!=null && edit.blackEnd>edit.startFrame) {

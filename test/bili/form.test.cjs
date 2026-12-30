@@ -7,7 +7,7 @@ const {meta}=require('../../bili.cjs');
 const {BiliWindow,trusted,uploadURL}=require('../../bili-browser.cjs');
 const {deliver,fillAndVerify}=require('../../bili-form.cjs');
 const pageBody=fs.readFileSync(path.join(__dirname,'mock.html'),'utf8');
-const sample=meta(require('./sample.cjs'));
+const sample=meta(require('./sample.cjs'),{join:true,group:'IIDX-11',quiet:true});
 const timing={readyMs:2000,pollMs:25,stepMs:480,settle:65,formMs:700,maxMs:2800};
 let browser;
 test.before(async()=>{browser=await chromium.launch({channel:'msedge',headless:true})});
@@ -21,10 +21,11 @@ async function fixture(t,spec={}){
  await context.addInitScript(options=>{window.fixture=options},spec);
  const app=new BiliWindow({open:async()=>context});
  const row={id:'mock'};
- const host=(cmd,args)=>app.call(cmd,args);
+ // This fixture models a native owner with one fresh page per file.
+ const host=(cmd,args)=>app.call(cmd,cmd==='choose'?{...args,clipId:args.id,sheet:[]}:args);
  const events=[];
  const run=(m=sample)=>deliver(host,row,m,{name:'曲名 SPH 试验.mp4',mimeType:'video/mp4',buffer:Buffer.from('fake')},p=>events.push(p),p=>events.push(p),timing);
- const action=(op,extra)=>host('page',{id:row.id,op,meta:sample,...extra});
+ const action=(op,extra)=>host('page',{id:row.id,op,meta:sample,filename:'曲名 SPH 试验.mp4',confirmedFile:true,...extra});
  return {run,events,app,host,action,view:()=>app.tabs.get('mock')};
 }
 test('reject links outside the creator video page',()=>{
@@ -36,7 +37,7 @@ test('active login overlay and duplicate entry controls never receive a file',as
  assert.ok((await a.run()).login);assert.deepEqual(a.events,[]);
  assert.equal(await a.view().evaluate(()=>window.selections),0);
  const b=await fixture(t,{ambiguous:true});
- await assert.rejects(b.run(),/多个/);assert.deepEqual(b.events,[]);
+ await assert.rejects(b.run(),/未能区分/);assert.deepEqual(b.events,[]);
 });
 test('waits at 100% until explicit success, chooses the one correct season and reads back all fields',async t=>{
  const {run,events,view,action}=await fixture(t,{delay:250});
@@ -63,10 +64,10 @@ test('near matches such as IIDX-111 and IIDX 11 never count as IIDX-11',async t=
  assert.equal(await view().locator('.season-enter-text-name').count(),0);
  assert.equal(await view().evaluate(()=>window.forbidden),0);
 });
-test('FC below level 11 leaves the group empty and requires a manual decision for missing notification control',async t=>{
+test('no collection needs no notification control',async t=>{
  const {run,view}=await fixture(t);
  const m=meta({title:'Low',chart:'SPA',level:10,lamp:3,bp:'0'});
- assert.deepEqual((await run(m)).missing,['此稿件不生成更新推送']);
+ assert.deepEqual((await run(m)).missing,[]);
  assert.equal(await view().locator('.season-enter-text-name').count(),0);
  assert.equal(await view().evaluate(()=>window.forbidden),0);
 });

@@ -32,7 +32,9 @@ if(!(Test-Path -LiteralPath (Join-Path $PSScriptRoot 'areas.json'))){
 foreach ($sample in @(@('fixture.mp4',740,147),@('fixture-spl.mp4',1404,150),@('fixture-partial.mp4',835,214))) {
   $dest=Join-Path $PSScriptRoot $sample[0]
   if (!(Test-Path -LiteralPath $dest)) {
-    & (Join-Path $work 'ffmpeg.exe') -nostdin -v error -n -ss $sample[1] -i 'E:\完整录像.mp4' -t $sample[2] -map 0:v:0 -map 0:a:0 -c copy -movflags +faststart $dest
+    $sourceMovie=node (Join-Path $work 'test\media-source.cjs')
+    if ($LASTEXITCODE -ne 0 -or !(Test-Path -LiteralPath $sourceMovie -PathType Leaf)) {throw 'Missing original IIDX capture'}
+    & (Join-Path $work 'ffmpeg.exe') -nostdin -v error -n -ss $sample[1] -i $sourceMovie -t $sample[2] -map 0:v:0 -map 0:a:0 -c copy -movflags +faststart $dest
     if ($LASTEXITCODE -ne 0) {throw 'Could not prepare sample'}
   }
 }

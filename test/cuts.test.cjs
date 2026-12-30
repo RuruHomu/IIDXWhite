@@ -4,6 +4,7 @@ const test=require('node:test');
 const fs=require('node:fs');
 const path=require('node:path');
 const {execFileSync}=require('node:child_process');
+const {sourceFor}=require('./media-source.cjs');
 const {clipTitle,safeName,nextOutput,segments,encodePlan}=require('../export.cjs');
 const {reference,findBlack,findTransition,difference,windowAt,refine,checkOutput,quietStart,CUT_VERSION,seconds}=require('../boundaries.cjs');
 const dir=path.join(__dirname,'v2'), source=path.join(dir,'practice.json');
@@ -50,7 +51,7 @@ test('Reference requires a continuous matching transition and a strictly later f
   const hit=findTransition({frames:[...Array(9).fill(near),ref,near],offset:100},98);
   assert.deepEqual(hit,{last:109,error:0,end:110});
 });
-mediaTest('Pre-trimmed recordings require review. All 8 full starts and 9 result tails are aligned.',()=>{
+mediaTest('Pre-trimmed recordings with incomplete boundaries are flagged. All 8 full starts and 9 result tails are aligned.',()=>{
   const full=prior.rows.filter(r=>r.f.endsWith('完整录像.mp4'));
   assert.equal(full.length,9);
   assert.equal(full.filter(r=>r.edit.blackStart!=null).length,8);
@@ -90,7 +91,8 @@ test('Quiet entry: move 48 frames later without losing the black lead on short l
   }
 });
 mediaTest('Short real load with a residual sound: verify both channels before and after masking',async()=>{
-  const r=prior.rows.find(x=>x.title==='EMERALDAS');
+  const original=prior.rows.find(x=>x.title==='EMERALDAS');
+  const r={...original,f:sourceFor(original,prior)};
   const first=quietStart(r.edit.blackStart,r.edit.blackEnd);
   const edit={...r.edit,version:CUT_VERSION,startFrame:first,lastFrame:undefined};
   const sample={...r,edit,lamp:1,start:seconds(first),end:seconds(first)+1};
@@ -117,7 +119,8 @@ mediaTest('Post-encode validation checks real output and rejects a clip lacking 
   assert.match(await checkOutput(truncated.f,{...cuts[0].edit,blackStart:null}),/末帧/);
 });
 mediaTest('Real 443-second result hold: decode a short splice, validate audio and last picture',async()=>{
-  const row=prior.rows.find(r=>r.title==='ChaserXX');
+  const original=prior.rows.find(r=>r.title==='ChaserXX');
+  const row={...original,f:sourceFor(original,prior)};
   assert.ok(row.edit.omit[1]-row.edit.omit[0]>430);
   // Only exercise the tail here. This test never saves a score or writes a lamp.
   const sample={...row,start:row.edit.resultFirst-1,lamp:1};

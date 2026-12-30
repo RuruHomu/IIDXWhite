@@ -2,12 +2,14 @@
 const fs = require('node:fs');
 const path = require('node:path');
 
-const codes = {1:'HC',2:'EXC',3:'FC'};
+const codes = Object.freeze({'-4':'AC','-3':'EC','-2':'C',1:'HC',2:'EXC',3:'FC'});
 
 function clipTitle(row) {
-  if (row.dan) return '【IIDX34】'+row.dan.trim()+' 合格';
-  if (!row.title || !/^(SP[BNAHL]|DP[NAHL])$/.test(row.chart) || !codes[row.lamp])
-    throw new Error('请核对成片的曲名、谱面和灯色');
+  const edition=Number.isInteger(row.gameVersion)&&row.gameVersion>=22&&row.gameVersion<=34?row.gameVersion:row.gameVersion===0?'':34;
+  if (row.dan) return '【IIDX'+edition+'】'+row.dan.trim()+' 合格';
+  if (row.boundary) return '【IIDX'+edition+'】'+(row.title||'单曲');
+  if (!row.title || !/^(SP[BNAHL]|DP[NAHL])$/.test(row.chart) || !Number.isInteger(row.lamp) || !codes[row.lamp])
+    throw new Error('未能确认成片的曲名、谱面或灯色，已跳过');
   return '【IIDX34】'+row.title.trim()+' '+row.chart+' '+codes[row.lamp];
 }
 
@@ -45,7 +47,17 @@ function introFilter(row) {
   const silence=(e.blackEnd-e.startFrame)/60+.025;
   return 'afade=t=in:st='+stamp(silence)+':d=0.015';
 }
-function encodePlan(row,source,tmp,audio=true) {
+async function selectEncoder(check) {
+  for(const name of ['h264_nvenc','libx264']){
+    try{
+      await check(['-hide_banner','-nostdin','-v','error','-f','lavfi','-i','color=black:s=1920x1080:r=30:d=0.1',
+        '-frames:v','1','-c:v',name,'-pix_fmt','yuv420p','-f','null','-']);
+      return name;
+    }catch{}
+  }
+  throw new Error('显卡和 CPU 均无法编码 H.264，请检查 FFmpeg 是否完整。');
+}
+function encodePlan(row,source,tmp,audio=true,encoder='h264_nvenc') {
   const ranges=segments(row);
   const intro=audio && introFilter(row);
   const duration=ranges.reduce((n,[a,b])=>n+b-a,0);
@@ -74,9 +86,11 @@ function encodePlan(row,source,tmp,audio=true) {
     if(audio)args.push('-map','[a]');
     args.push('-t',stamp(duration));
   }
-  args.push('-c:v','h264_nvenc','-preset','p5','-rc','vbr','-cq','17','-b:v','0',
+  if(encoder==='libx264')args.push('-c:v','libx264','-preset','veryfast','-crf','17','-threads','8');
+  else args.push('-c:v','h264_nvenc','-preset','p5','-rc','vbr','-cq','17','-b:v','0');
+  args.push(
     '-pix_fmt','yuv420p','-c:a','aac','-b:a','256k','-metadata','title='+clipTitle(row),
     '-movflags','+faststart',tmp);
   return {args,duration};
 }
-module.exports={clipTitle,safeName,nextOutput,segments,encodePlan};
+module.exports={clipTitle,safeName,nextOutput,segments,encodePlan,selectEncoder};

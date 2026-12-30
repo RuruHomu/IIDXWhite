@@ -6,7 +6,8 @@ const {spawn}=require('node:child_process');
 const {chromium}=require('playwright-core');
 const lab=process.argv.includes('--recording')?require('./lab.cjs'):null;
 const project=path.resolve(__dirname,'../..');
-const folder=path.resolve(__dirname,'cases','ui');
+const caseName='ui-'+process.pid+'-'+Date.now();
+const folder=path.resolve(__dirname,'cases',caseName);
 fs.mkdirSync(folder,{recursive:true});
 async function main(){
  let app,web,socket;
@@ -15,7 +16,7 @@ async function main(){
    socket=await lab.connect();
    assert.equal((await socket.call('GetRecordStatus')).outputActive,true);
   }
-  app=spawn(process.execPath,['assistant.cjs'],{cwd:project,windowsHide:true,env:{...process.env,IIDX_HEADLESS:'1',IIDX_TEST:'obs',IIDX_OBS_CASE:'ui',IIDX_NO_UPLOAD:'1'}});
+  app=spawn(process.execPath,['assistant.cjs'],{cwd:project,windowsHide:true,env:{...process.env,IIDX_HEADLESS:'1',IIDX_TEST:'obs',IIDX_OBS_CASE:caseName,IIDX_NO_UPLOAD:'1'}});
   app.stderr.pipe(process.stderr);
   const url=await new Promise((resolve,reject)=>{
    app.stdout.once('data',m=>resolve(m.toString().trim().split(/\r?\n/)[0]));
@@ -40,7 +41,8 @@ async function main(){
   assert.equal(await p.isVisible('#localOnly'),true);
   assert.equal(await p.isVisible('#auto'),false);
   assert.equal(await p.isChecked('#auto'),false);
-  assert.equal(await p.isVisible('#openRecording'),false);
+  assert.equal(await p.isVisible('#openRecording'),true);
+  assert.equal(await p.isEnabled('#openRecording'),true);
   assert.equal(await p.isVisible('#importRecording'),false);
   assert.equal(await p.evaluate(()=>latest.rows.length),0);
   // This test profile is empty; the guard must reject before checking the row.

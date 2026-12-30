@@ -2,6 +2,8 @@
 /bili-profile/
 /clips/
 /practice*.json
+/areas.user.json
+/songs.user.json
 /upload-receipts.json
 /daily.csv
 /ocr/
@@ -34,6 +36,8 @@
 *.flv
 *.m4v
 *.png
+!/mascot.png
+!/docs/界面预览/*.png
 *.jpg
 *.zip
 *.7z
@@ -53,3 +57,5 @@ __pycache__/
 !/test/bili/*.cjs
 !/test/bili/*.cs
 !/test/bili/*.html
+!/test/qa34/
+!/test/qa34/*.cjs
