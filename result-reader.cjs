@@ -2,6 +2,8 @@
 const {PNG}=require('pngjs');
 const {identify,normalize,sceneFallback}=require('./vision.cjs');
 const {textImage,clearName,kinds,matchSong,norm,chartName}=require('./recognition.cjs');
+const {readLegacy,strokedTitle}=require('./legacy-reader.cjs');
+const {readRibbon}=require('./boundary-level.cjs');
 const charts=['SPB','SPN','SPH','SPA','SPL','DPN','DPH','DPA','DPL'];
 const defaultPlayer={mode:'SP',side:'1P'};
 const known=n=>Number.isInteger(n)&&n!==-1&&n>=-4&&n<=3;
@@ -31,7 +33,8 @@ function mergeFrames(frames){
  if(!frames.length)throw Error('未能解码结算画面');
  const quality=v=>(v.key?12:0)+(known(v.lamp)?4:0)+(known(v.prev)?2:0)+(v.notes?1:0)+(v.chart?1:0)+(v.dj ? .01 : 0);
  const best=frames.reduce((a,b)=>quality(a)>=quality(b)?a:b);
- const sameSource=v=>v.key&&v.key===best.key&&v.chart===best.chart&&v.side===best.side;
+ const sameSource=v=>v.key&&v.key===best.key&&v.chart===best.chart&&v.side===best.side&&
+  (!v.notes||!best.notes||v.notes===best.notes)&&(!v.level||!best.level||v.level===best.level);
  const eligible=frames.filter(v=>sameSource(v)&&!v.conflict);
  const lamps=eligible.filter(v=>known(v.lamp));
  const consistent=lamps.filter(v=>v.lamp===best.lamp);
@@ -59,6 +62,16 @@ function mergeFrames(frames){
   (fields.prevScore===null||fields.score>fields.prevScore);
  const sure=!!(best.key&&known(best.lamp)&&consistent.length>=2&&!conflict);
  return {...fields,sure,conflict,prevConflict:oldConflict,scoreConflict,improved,scoreImproved,resultSamples:consistent.length};
+}
+
+// Separately filmed results can be spliced after a ranking tab with the
+// same skin. Only a repeated, populated second reading can veto the play.
+// A statistics panel or a fading result alone is not contrary evidence.
+function differentResult(a,b){
+ if(!a?.key||!b?.key||!a.sure||!b.sure)return false;
+ if(a.key!==b.key||a.side!==b.side||a.chart!==b.chart||a.level!==b.level||a.notes!==b.notes)return true;
+ if(a.lamp!==b.lamp||a.lampKind!==b.lampKind)return true;
+ return ['score','prevScore'].some(k=>validNumber(a[k])&&validNumber(b[k])&&a[k]!==b[k]);
 }
 
 function createReader({cfg,getDb,gray,values,rect,similarity,pick,isPersonal,frame,active,uid,recognize,getOCR}){
@@ -91,7 +104,8 @@ function createReader({cfg,getDb,gray,values,rect,similarity,pick,isPersonal,fra
    area=[x+(old?202:364),412+y,150,30];
   }
   if(!area)return '';
-  const pic=textImage(im,k,area,variant);
+  const pic=k==='title'&&variant==='stroke'?
+   strokedTitle(im,[area[0],area[1]-4,area[2],area[3]+9],145):textImage(im,k,area,variant);
   if(!pic)return '';
   const reader=await getOCR(jp);
   await reader.setParameters({tessedit_pageseg_mode:'7',tessedit_char_whitelist:
@@ -128,7 +142,10 @@ function createReader({cfg,getDb,gray,values,rect,similarity,pick,isPersonal,fra
   }
   return {...data,weak,conflict};
  }
- async function readResult(input,player=defaultPlayer){
+ async function readResult(input,player=defaultPlayer,version=34){
+  if(Number.isInteger(version)&&version>=22&&version<=29){
+   return verifyScore(await readLegacy(normalize(input),player.mode==='DP'?'DP':player.side,version,getDb(),getOCR));
+  }
   const im=normalize(input),data=extractResult(im,player),db=getDb();
   const {layout}=data;
   delete data.layout;
@@ -160,6 +177,7 @@ function createReader({cfg,getDb,gray,values,rect,similarity,pick,isPersonal,fra
      await attempt(v);
      if(data.key)break;
     }
+    if(!data.key&&!data.hint&&version>=30&&version<=33&&!isPersonal('title'))await attempt('stroke');
     if(!data.key&&!data.hint){
      await attempt(0,true);
      if(!data.key&&!data.hint)await attempt(1,true);
@@ -184,6 +202,17 @@ function createReader({cfg,getDb,gray,values,rect,similarity,pick,isPersonal,fra
     data[k]=k==='dj'?(/^(A{1,3}|[B-F])$/.test(raw)?raw:''):digits(raw);
    }
   }
+  if(version>=30&&version<34&&(data.key||data.hint)){
+   // Song tables can reflect a later revision of the chart. Score filters
+   // and upload groups depend on the level displayed on this cabinet.
+   const band=readRibbon(im,version,data.side);
+   if(!band||' NHALB'[band.hue]!==data.chart?.slice(2)){
+    delete data.key;delete data.level;delete data.hint;
+   }else{
+    data.level=band.level;
+    if(data.hint)data.hint={...data.hint,level:band.level};
+   }
+  }
   return verifyScore(data);
  }
  async function inspect(f,d,hit,day,player=defaultPlayer){
@@ -193,6 +222,8 @@ function createReader({cfg,getDb,gray,values,rect,similarity,pick,isPersonal,fra
    row.dan=(await recognize(PNG.sync.read(await frame(f,at)),'rank'))||'段位认定';row.sure=true;
    return row;
   }
+  const version=hit.version||34;
+  const perspective=hit.side?{...player,mode:hit.side==='DP'?'DP':'SP',side:hit.side==='DP'?'1P':hit.side}:player;
   const frames=[];
   // Coarse sampling is at 2 Hz. When the player skips the screen, the one
   // coarse hit can precede the populated CLEAR TYPE by half a second.
@@ -206,7 +237,7 @@ function createReader({cfg,getDb,gray,values,rect,similarity,pick,isPersonal,fra
    active();
    const raw=await frame(f,t);
    if(!raw.length)continue;
-   const x=await readResult(PNG.sync.read(raw),player);
+   const x=await readResult(PNG.sync.read(raw),perspective,version);
    frames.push(x);
    // A player can dismiss the result almost as soon as the lamp appears.
    // Add one close pair around the first populated frame in this case.
@@ -216,7 +247,8 @@ function createReader({cfg,getDb,gray,values,rect,similarity,pick,isPersonal,fra
     offsets.splice(i+1,0,...extra);
    }
    if(x.hint&&!x.key){
-    const agree=frames.filter(v=>v.hint?.key===x.hint.key&&!v.key&&v.side===x.side);
+    const agree=frames.filter(v=>v.hint?.key===x.hint.key&&!v.key&&v.side===x.side&&
+     v.chart===x.chart&&v.notes===x.notes&&v.hint.level===x.hint.level);
     if(agree.length>=2){
      const {key,title,level}=x.hint;
      for(const v of agree)Object.assign(v,{key,title,level,method:'consensus'});
@@ -227,8 +259,31 @@ function createReader({cfg,getDb,gray,values,rect,similarity,pick,isPersonal,fra
    if(combined.sure&&(combined.lamp===0||known(combined.prev)&&combined.dj&&
      validNumber(combined.score)&&validNumber(combined.prevScore)))break;
   }
-  return Object.assign(row,mergeFrames(frames));
+  Object.assign(row,mergeFrames(frames));
+  if(!row.sure||!Number.isFinite(hit.resultLast)||hit.resultLast-at<4)return row;
+  const checks=[...(hit.pageStarts||[]).slice(-3).map(t=>Math.min(t+1.35,hit.resultLast-.36)),hit.resultLast-1.1];
+  if(hit.resultLast-at>13)checks.push(at+(hit.resultLast-at)*.55);
+  const covered=[];
+  for(const t of checks){
+   if(t<at+2||t>=d-.18||covered.some(s=>Math.abs(s-t)<.65))continue;
+   covered.push(t);
+   const other=[];
+   for(const time of [t,t+.15]){
+    active();
+    const buf=await frame(f,time);
+    if(!buf.length)break;
+    const v=await readResult(PNG.sync.read(buf),perspective,version);
+    if(!v.key||!known(v.lamp)||!differentResult(row,{...v,sure:true}))break;
+    other.push(v);
+   }
+   if(other.length===2&&differentResult(row,mergeFrames(other))){
+    row.conflict=true;row.sure=false;row.ok=false;
+    row.error='同一段录像中出现不同结算，已跳过并保留原录像';
+    break;
+   }
+  }
+  return row;
  }
  return {scene,readResult,extractResult,inspect};
 }
-module.exports={createReader,mergeFrames,verifyScore};
+module.exports={createReader,mergeFrames,verifyScore,differentResult};

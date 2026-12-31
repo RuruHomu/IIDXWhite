@@ -29,7 +29,7 @@ namespace IIDX {
   readonly ProgressBar progress=new ProgressBar();
   CancellationTokenSource cancel;
   volatile bool runningInstaller;
-  static readonly Color caption=Color.FromArgb(20,35,53);
+  static readonly Color caption=Color.FromArgb(237,231,250);
 
   public static bool Present(){
    try{
@@ -46,9 +46,9 @@ namespace IIDX {
    StartPosition=FormStartPosition.CenterScreen;FormBorderStyle=FormBorderStyle.FixedDialog;
    MaximizeBox=MinimizeBox=false;
    AutoScaleMode=AutoScaleMode.Dpi;AutoScaleDimensions=new SizeF(96,96);
-   Font=new Font("Microsoft YaHei UI",9.5f);BackColor=Color.FromArgb(247,249,253);
+   Font=new Font("Microsoft YaHei UI",9.5f);BackColor=Color.FromArgb(27,20,47);
    ClientSize=new Size(574,257);
-   var heading=new Label{Text="需要安装 WebView2 运行时",ForeColor=caption,Left=23,Top=21,Width=530,Height=36,Font=new Font("Microsoft YaHei UI",14f,FontStyle.Bold)};
+   var heading=new Label{Text="需要安装 WebView2 运行时",ForeColor=Color.FromArgb(251,212,233),Left=23,Top=21,Width=530,Height=36,Font=new Font("Microsoft YaHei UI",14f,FontStyle.Bold)};
    status.SetBounds(25,71,522,86);status.ForeColor=caption;
    status.Text=offline?(File.Exists(localFile)?"已找到随附组件，安装过程无需联网。点击「从安装包安装」，将先核对微软数字签名，完成后自动继续启动。":OfflineError):
     "助手需要这个组件来显示界面。点击「一键安装」后将从微软官网下载并安装，完成后自动继续启动。也可手动安装，再点击「重新检测」。";
@@ -58,7 +58,15 @@ namespace IIDX {
    manual.Text="手动下载";manual.SetBounds(296,194,125,40);
    exit.Text="退出";exit.SetBounds(431,194,117,40);
    Controls.AddRange(new Control[]{heading,status,progress,install,check,manual,exit});
-   foreach(var b in new[]{install,check,manual,exit})b.UseVisualStyleBackColor=true;
+   Controls.Add(new Panel{Dock=DockStyle.Top,Height=3,BackColor=Color.FromArgb(234,191,149)});
+   foreach(var b in new[]{install,check,manual,exit}){
+    bool primary=b==install;
+    b.FlatStyle=FlatStyle.Flat;b.UseVisualStyleBackColor=false;
+    b.BackColor=primary?Color.FromArgb(247,162,218):Color.FromArgb(45,34,71);
+    b.ForeColor=primary?Color.FromArgb(36,16,47):caption;
+    b.FlatAppearance.BorderColor=primary?Color.FromArgb(255,201,230):Color.FromArgb(92,73,123);
+    b.FlatAppearance.MouseOverBackColor=primary?Color.FromArgb(255,190,227):Color.FromArgb(67,46,92);
+   }
    if(offline&&!File.Exists(localFile))install.Enabled=false;
    install.Click+=async(o,e)=>await RunInstall();
    check.Click+=(o,e)=>{

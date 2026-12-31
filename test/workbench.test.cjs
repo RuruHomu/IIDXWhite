@@ -2,7 +2,7 @@
 const {test,before,after}=require('node:test');
 const assert=require('node:assert/strict');
 const fs=require('node:fs'),path=require('node:path');
-const {chromium}=require('playwright-core');
+const {browserOffline}=require('./qa34/lab.cjs');
 const root=path.resolve(__dirname,'..');
 const html=fs.readFileSync(path.join(root,'workbench.html'),'utf8');
 const {meta}=require('../bili.cjs');
@@ -24,7 +24,7 @@ const plain=entry('ok',0,'已导出'),ready=entry('ready',1,'待手动发布','r
 const logs=['诊断日志，不应常驻'];
 const start={status:'running',percent:5,stage:'scan',file:source,index:1,total:2,exported:0,skipped:0,failed:0,message:'发现 1 次结算',details:[]};
 let browser;
-before(async()=>{browser=await chromium.launch({channel:'msedge',headless:true})});
+before(async()=>{browser=await browserOffline()});
 after(async()=>{await browser?.close()});
 async function desktop(t,{rows=[],width=1220,height=840,scale=1,local=false}={}){
  const p=await browser.newPage({viewport:{width,height},deviceScaleFactor:scale,serviceWorkers:'block'});
@@ -50,7 +50,7 @@ async function desktop(t,{rows=[],width=1220,height=840,scale=1,local=false}={})
  await p.addInitScript(({rows,local,catalog,day,logs,start})=>{
   const delivery={auth:'unknown',active:null,paused:false,waiting:0,check:0,ready:rows.filter(r=>r.phase==='ready').length};
   const state={busy:'',owner:false,noUpload:local,desktop:true,count:catalog.length,known:2,delivery,logs,
-    obsPort:4455,recording:null,lastRecording:null,progress:null,notice:null,areas:['layout34','result','game'],rows};
+    obsPort:4455,obsCredential:{saved:false,temporary:false},recording:null,lastRecording:null,progress:null,notice:null,areas:['layout34','result','game'],rows};
   const bridge=window.lab={state,ops:[],pick:[],folderError:false,connection:'ok',invalid:[]};
   let handler;
   function reply(body){
@@ -80,8 +80,14 @@ async function desktop(t,{rows=[],width=1220,height=840,scale=1,local=false}={})
     }
     case 'obsCheck':
      if(bridge.connection==='failed')throw Error('OBS 密码错误，请检查服务器密码');
+     if(bridge.connection==='offline')throw Error('连接不到本机 OBS，请确认端口。');
+     state.obsCredential=bridge.connection==='storage-failed'?
+      {saved:false,stored:true,temporary:true,needsInput:true,warning:'OBS 密码保存失败，本次可用，下次开练需重新填写。'}:
+      {saved:body.remember,temporary:!body.remember};
      return {ok:true,version:'31.0',active:bridge.connection==='active'};
+    case 'obsClear':return state.obsCredential={saved:false,temporary:false};
     case 'begin':
+     state.obsCredential.temporary=false;
      state.owner=true;state.uploadOnExit=body.upload;
      state.recording={seen:false,elapsed:2,exe:body.exe};return;
     case 'finish':
@@ -159,7 +165,7 @@ test('U1/U6 · 六页导航、窄窗与 150% 缩放，独立成片不常驻',asy
 test('U6/U7 · 帮助支持点击、键盘和 Esc，标注默认收起，恢复需确认',async t=>{
  const p=await desktop(t);
  for(const [i,key,re] of [[0,'scan',/CLEAR TYPE/],[0,'upload',/手动|自己选封面/],
-   [1,'record',/12 秒/],[1,'obs',/工具 → WebSocket 服务器设置/],[1,'exe',/spice64\.exe/],
+   [1,'record',/12 秒/],[1,'obs',/工具 → WebSocket 服务器设置/],[1,'obsPassword',/记住 OBS 密码.*以后开练无需再填/],[1,'exe',/spice64\.exe/],
    [2,'results',/首尾预览/],[2,'clear',/不会删除/],[3,'library',/CLEAR TYPE/],
    [3,'search',/谱面/],[4,'daily',/daily\.csv/],[5,'settings',/高级/],[5,'account',/登录/],[5,'data',/clips/]]){
   await nav(p,i);
@@ -294,15 +300,17 @@ test('U8 · OBS 测试连接只读，认证失败和成功开练清空密码，�
  const p=await desktop(t,{rows:[plain]});
  await nav(p,1);
  const token='test-fixture-password';
+ assert.equal(await p.isChecked('#obsRemember'),false);
  assert.equal(await p.getAttribute('#pw','type'),'password');assert.equal(await p.inputValue('#exe'),'spice64.exe');
  await p.fill('#pw',token);await p.evaluate(()=>{lab.connection='failed'});await p.click('#obsCheck');
  assert.match(await p.innerText('#obsFeedback'),/密码错误/);assert.equal(await p.inputValue('#pw'),'');
  await p.fill('#pw',token);await p.evaluate(()=>{lab.connection='active'});await p.click('#obsCheck');
  assert.match(await p.innerText('#obsFeedback'),/已在录制/);assert.equal((await ops(p,'begin')).length,0);
  await p.fill('#pw',token);await p.evaluate(()=>{lab.connection='ok'});await p.click('#obsCheck');
- assert.match(await p.innerText('#obsFeedback'),/已连接/);
+ assert.match(await p.innerText('#obsFeedback'),/已连接/);assert.equal(await p.inputValue('#pw'),'');
+ assert.equal(await p.isVisible('#obsSaved'),false);assert.match(await p.getAttribute('#pw','placeholder'),/本次/);
  await p.click('#begin');assert.equal(await p.inputValue('#pw'),'');
- assert.deepEqual(await ops(p,'begin'),[{op:'begin',password:token,exe:'spice64.exe',upload:false}]);
+ assert.deepEqual(await ops(p,'begin'),[{op:'begin',password:'',remember:false,exe:'spice64.exe',upload:false}]);
  assert.ok(!(await p.evaluate(()=>JSON.stringify([latest,localStorage,sessionStorage,document.body.innerText]))).includes(token));
  assert.equal(await p.isEnabled('#end'),true);
  await nav(p,2);assert.equal(await p.isDisabled('#clearResults'),true);
@@ -312,6 +320,45 @@ test('U8 · OBS 测试连接只读，认证失败和成功开练清空密码，�
  assert.match(await p.innerText('#recordState'),/12 秒/);
  await p.click('#end');assert.match(await p.innerText('#recordState'),/导出 1 条.*跳过 1 条.*失败 1 条/);
  assert.equal(await p.isDisabled('#begin'),false);
+ await checked(p);
+});
+
+test('U8 · 取消更换和连接失败保留原密码，确认清除后取消勾选',async t=>{
+ const p=await desktop(t,{width:360,height:700});
+ await nav(p,1);
+ await p.check('#obsRemember');await patch(p,{busy:''});
+ assert.equal(await p.isChecked('#obsRemember'),true);
+ await p.fill('#pw','first-fixture');await p.click('#obsCheck');
+ assert.equal(await p.isVisible('#obsSaved'),true);assert.equal(await p.inputValue('#pw'),'');
+ await p.click('#obsChange');await p.fill('#pw','replacement-fixture');await p.uncheck('#obsRemember');
+ assert.match(await p.innerText('#obsPasswordWarning'),/验证成功后将清除原密码/);
+ await p.click('#obsChange');await layout(p,1);
+ assert.equal(await p.isVisible('#pw'),false);assert.equal(await p.inputValue('#pw'),'');
+ assert.equal(await p.isChecked('#obsRemember'),true);
+ await p.evaluate(()=>{lab.connection='offline'});await p.click('#obsCheck');
+ assert.match(await p.innerText('#obsFeedback'),/连接不到/);
+ assert.equal(await p.isVisible('#obsSaved'),true);
+ assert.deepEqual((await ops(p,'obsCheck')).at(-1),{op:'obsCheck',password:'',remember:true});
+ await p.click('#obsClear');await p.click('#confirmNo');
+ assert.equal((await ops(p,'obsClear')).length,0);assert.equal(await p.isVisible('#obsSaved'),true);
+ await p.click('#obsClear');await p.click('#confirmYes');
+ assert.equal((await ops(p,'obsClear')).length,1);assert.equal(await p.isVisible('#pw'),true);
+ assert.equal(await p.isChecked('#obsRemember'),false);assert.equal(await p.isVisible('#obsSaved'),false);
+ await checked(p);
+});
+
+test('U8 · 更换密码保存失败，验证成功的临时密码仍可直接开练',async t=>{
+ const p=await desktop(t);
+ await nav(p,1);
+ await patch(p,{obsCredential:{saved:true,stored:true}});
+ await p.click('#obsChange');await p.fill('#pw','new-fixture');
+ await p.evaluate(()=>{lab.connection='storage-failed'});await p.click('#obsCheck');
+ assert.equal(await p.inputValue('#pw'),'');
+ assert.match(await p.innerText('#obsPasswordWarning'),/本次可用/);
+ assert.match(await p.getAttribute('#pw','placeholder'),/已验证/);
+ await p.click('#begin');
+ assert.deepEqual(await ops(p,'begin'),[{op:'begin',password:'',remember:true,exe:'spice64.exe',upload:false}]);
+ assert.equal(await p.isEnabled('#end'),true);
  await checked(p);
 });
 

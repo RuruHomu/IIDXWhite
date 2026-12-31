@@ -16,10 +16,10 @@ function copy(from,to=from){
 const seed=require('../songs.json'),stats=require('../catalog.cjs').stats(seed);
 assert.ok(stats.ac>=12154&&stats.inf>=11000&&stats.songs>=2283&&stats.manual===0,'Check the bundled AC/INF seed');
 assert.ok(seed.every(r=>!r.manual&&Object.keys(r).every(k=>['key','title','artist','genre','version','chart','level','notes','gameID','alias','platforms'].includes(k))),'Unexpected song metadata');
-for(const f of ['catalog.cjs','sessions.cjs','generations.cjs','generations.json','mode-select.cjs','mode-select.json','course.cjs','goukaku.cjs',
+for(const f of ['catalog.cjs','sessions.cjs','boundary-level.cjs','boundary-level.json','generations.cjs','generations.json','mode-select.cjs','mode-select.json','course.cjs','goukaku.cjs',
  'CHANGELOG.md','assistant.cjs','bili.cjs','bili-session.cjs','bili-form.cjs','bili-page.js','boundaries.cjs','desktop.cjs',
- 'player.cjs','bili-settings.cjs','result-reader.cjs','result-features.json','obs-video.cjs',
- 'export.cjs','recording.cjs','vision.cjs','recognition.cjs','work.cjs','areas.json','profile.json','clear-types.json','switch-end.json','songs.json','ffmpeg.exe'])copy(f);
+ 'player.cjs','bili-settings.cjs','result-reader.cjs','result-features.json','obs-video.cjs','obs-credential.cjs',
+ 'export.cjs','recording.cjs','vision.cjs','recognition.cjs','work.cjs','areas.json','profile.json','clear-types.json','switch-end.json','retention.cjs','scan-report.cjs','legacy-reader.cjs','classic-panel.cjs','classic-panel.json','legacy-ribbon.cjs','legacy-ribbon.json','transition-panel.cjs','gameplay-check.cjs','gameplay-check.json','songs.json','ffmpeg.exe'])copy(f);
 copy(process.execPath,'node.exe');
 copy('workbench.html','web/workbench.html');
 copy('mascot.png','web/mascot.png');

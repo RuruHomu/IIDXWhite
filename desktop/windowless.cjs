@@ -18,15 +18,20 @@ const env={...process.env};
 for(const key of Object.keys(env))if(/^(?:IIDX_|NODE_OPTIONS$|NODE_PATH$|npm_config_(?:arch|platform)$)/i.test(key))delete env[key];
 Object.assign(env,{IIDX_DESKTOP:'1',IIDX_DATA:dir,IIDX_NO_UPLOAD:'1',IIDX_HEADLESS:'1',IIDX_SELFTEST:'1',CUDA_VISIBLE_DEVICES:'-1'});
 const html=fs.readFileSync(path.join(source,'web','workbench.html'),'utf8');
-for(const id of ['uploadSelected','pickFiles','settingsPublish','upload','autoPublish'])
+for(const id of ['obsLaunch','obsPasswordHelp','obsRemember','obsChange','obsClear','groupRules','groupByLevel','groupFallback','sakura','pickFiles','retentionMode','saveRetention','retentionLog'])
  assert.ok(html.includes('id="'+id+'"'),id);
 const {meta}=require(path.join(source,'bili.cjs'));
-const pref={join:true,group:'IIDX-11'};
+const pref={join:true,groupMode:'level',groupRules:[{level:12,group:'IIDX-12'},{level:11,group:'IIDX-11'}]};
 for(let gameVersion=22;gameVersion<=34;gameVersion++){
  for(const level of [11,12,undefined]){
   const value=meta({gameVersion,boundary:true,title:'单曲 01',level},pref);
-  assert.equal(value.group,'IIDX-11');assert.equal(value.declaration,'内容无需标注');assert.equal(value.autoPublish,false);
+  assert.equal(value.group,level?'IIDX-'+level:'');
   assert.equal(value.title,'【IIDX'+gameVersion+'】单曲 01');
+  const lv=level||8;
+  const scored=meta({gameVersion,chart:'SPH',level:lv,lamp:-2,title:'示例曲',score:1012,dj:'AA',bp:0},pref);
+  assert.equal(scored.title,'【IIDX'+gameVersion+'】示例曲 SPH C');
+  assert.equal(scored.group,level?'IIDX-'+lv:'');
+  assert.ok(scored.desc.includes('难度：SPH '+lv+' 级')&&scored.desc.includes('通关：CLEAR')&&scored.desc.includes('BP：0'));
  }
 }
 const child=spawn(path.join(source,'node.exe'),['assistant.cjs'],{env,cwd:source,stdio:'pipe',windowsHide:true});
@@ -47,11 +52,24 @@ function ask(id,op,opts={}){child.stdin.write(JSON.stringify({t:'api',id,body:{o
    assert.ok(!error,error);
    if(id===1){
     assert.ok(v.noUpload&&v.desktop&&v.count>=14186&&v.catalog.inf>=11000&&!v.catalog.manual&&!v.rows.length&&!v.owner);
-    ask(2,'selfcheck',{software:true});
+    assert.equal(v.retention,'keep');
+    assert.equal(v.rows.length,0);
+   assert.equal(v.obsCredential.saved,false);
+   assert.equal(v.obsCredential.temporary,false);
+   assert.equal(v.obsCredential.stored,false);
+   assert.ok(!('password' in v.obsCredential));
+    ask(2,'saveRetention',{retention:'afterUpload'});
    }else if(id===2){
+    ask(3,'view');
+   }else if(id===3){
+    assert.equal(v.retention,'afterUpload');
+    ask(4,'saveRetention',{retention:'keep'});
+   }else if(id===4){
+    ask(5,'selfcheck',{software:true});
+   }else if(id===5){
     assert.ok(v.ok&&v.ffmpeg&&v.ffprobe&&v.noUpload&&v.codec==='libx264');
     assert.deepEqual(v.ocr,['jpn','eng']);
-    fs.writeFileSync(path.join(lab,'engine-verified.json'),JSON.stringify({...v,winFormsTest:false,editionRouteChecks:39},null,2));
+    fs.writeFileSync(path.join(lab,'engine-verified.json'),JSON.stringify({...v,winFormsTest:false,editionRouteChecks:78,retentionSettings:true},null,2));
     success=true;break;
    }else throw Error('Unexpected reply');
   }
@@ -60,5 +78,5 @@ function ask(id,op,opts={}){child.stdin.write(JSON.stringify({t:'api',id,body:{o
   const [code]=await closed;clearTimeout(timer);
   assert.ok(success&&code===0,errors||'Engine did not complete');
  }
- console.log('Offline engine verified. 39 routing checks, media, charts and OCR. No WinForms window.');
+ console.log('Offline engine verified. 78 routing checks, retention settings, media, charts and OCR. No WinForms window.');
 })().catch(e=>{console.error(e);process.exitCode=1});

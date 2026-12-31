@@ -38,11 +38,18 @@ namespace IIDX {
   public Publisher(string caption){
    Text=caption+"  ·  "+App.Caption;Icon=App.Icon;
    StartPosition=FormStartPosition.CenterScreen;MinimumSize=new Size(810,610);
-   Size=new Size(1320,935);BackColor=Color.FromArgb(13,18,27);
+   Size=new Size(1320,935);BackColor=Color.FromArgb(17,12,35);
 #if IIDX_FIXTURE
    Opacity=0;ShowInTaskbar=false;
 #endif
-   banner.Dock=DockStyle.Top;banner.Height=48;banner.ForeColor=Color.FromArgb(189,245,232);
+   banner.Dock=DockStyle.Top;banner.Height=48;banner.ForeColor=Color.FromArgb(232,223,255);
+   banner.BackColor=Color.FromArgb(33,23,54);
+   banner.Paint+=(o,e)=>{
+    var box=banner.ClientRectangle;
+    if(box.Width<=0||box.Height<3)return;
+    using(var accent=new System.Drawing.Drawing2D.LinearGradientBrush(box,Color.FromArgb(255,148,212),Color.FromArgb(124,231,245),0f))
+     e.Graphics.FillRectangle(accent,0,box.Height-2,box.Width,2);
+   };
    banner.Padding=new Padding(14,0,8,0);banner.TextAlign=ContentAlignment.MiddleLeft;
    banner.Font=new Font("Microsoft YaHei UI",10);
    // Reserve two lines on narrow or scaled displays without resizing the

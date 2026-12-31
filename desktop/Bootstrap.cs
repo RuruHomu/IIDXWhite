@@ -13,9 +13,9 @@ using Microsoft.Win32;
 [assembly: AssemblyTitle("IIDX 白灯录像助手")]
 [assembly: AssemblyProduct("IIDX 白灯录像助手")]
 [assembly: AssemblyDescription("IIDX 22–34 本机录制、剪辑与投稿")]
-[assembly: AssemblyVersion("1.3.0.2")]
-[assembly: AssemblyFileVersion("1.3.0.2")]
-[assembly: AssemblyInformationalVersion("1.3.0-beta.2")]
+[assembly: AssemblyVersion("1.4.0.4")]
+[assembly: AssemblyFileVersion("1.4.0.4")]
+[assembly: AssemblyInformationalVersion("1.4.0-beta.4")]
 namespace IIDX {
  static class Bootstrap {
   const string Title="IIDX 白灯录像助手";
@@ -125,11 +125,12 @@ namespace IIDX {
      CheckStorage(root,total+16*MB,"运行库目录");
      string temporary=Resolve(root,key+".init-"+Guid.NewGuid().ToString("N").Substring(0,8));
      Directory.CreateDirectory(temporary);
-     using(var splash=new Form{Text=Title,ShowInTaskbar=true,BackColor=Color.FromArgb(18,27,40),
+     using(var splash=new Form{Text=Title,ShowInTaskbar=true,BackColor=Color.FromArgb(27,20,47),
       ClientSize=new Size(414,108),ControlBox=false,StartPosition=FormStartPosition.CenterScreen,
       FormBorderStyle=FormBorderStyle.FixedSingle,Icon=Icon.ExtractAssociatedIcon(Application.ExecutablePath)}){
-      var label=new Label{AutoSize=false,Left=25,Top=19,Width=374,Height=38,Text="正在检查内置组件…",ForeColor=Color.White,Font=new Font("Microsoft YaHei UI",11)};
+      var label=new Label{AutoSize=false,Left=25,Top=19,Width=374,Height=38,Text="正在检查内置组件…",ForeColor=Color.FromArgb(248,232,250),Font=new Font("Microsoft YaHei UI",11)};
       var progress=new ProgressBar{Left=28,Width=352,Height=8,Top=68,Maximum=100};
+      splash.Controls.Add(new Panel{Dock=DockStyle.Top,Height=3,BackColor=Color.FromArgb(240,173,219)});
       splash.Controls.Add(label);splash.Controls.Add(progress);
       if(!smoke){splash.Show();splash.Refresh();}
       Action<int> set=percent=>{

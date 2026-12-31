@@ -47,7 +47,7 @@ if($LASTEXITCODE -ne 0){throw 'Resource assembly failed'}
 $icon=Join-Path $build 'IIDX.ico'
 & "$PSScriptRoot\Icon.ps1" $icon
 $common=@('/nologo','/target:winexe','/platform:x64','/codepage:65001','/optimize+','/reference:System.Windows.Forms.dll,System.Drawing.dll',"/win32icon:$icon")
-$inputs=@('desktop\Program.cs','desktop\Studio.cs','desktop\Bridge.cs','desktop\Publisher.cs','desktop\Smoke.cs','desktop\RuntimeInstaller.cs')
+$inputs=@('desktop\Program.cs','desktop\Studio.cs','desktop\Bridge.cs','desktop\Recycle.cs','desktop\Publisher.cs','desktop\Smoke.cs','desktop\RuntimeInstaller.cs')
 # The online bootstrapper and the standalone package use the same internal
 # product name. Bind the latter to the exact Microsoft download for this build.
 $offlinePath=Join-Path $packages 'MicrosoftEdgeWebView2RuntimeInstallerX64.exe'
@@ -72,7 +72,7 @@ if($Fixture){
  if(!$text.Contains('const obsPort=obsTest?44656:4455;')){throw 'Cannot isolate the OBS lab port'}
  [IO.File]::WriteAllText($backend,$text.Replace('const obsPort=obsTest?44656:4455;','const obsPort=44656;'))
 }
-& $compiler @common "/out:$stage\IIDXStudio.exe" '/reference:System.Web.Extensions.dll' "/reference:$stage\Microsoft.Web.WebView2.Core.dll" "/reference:$stage\Microsoft.Web.WebView2.WinForms.dll" @inputs
+& $compiler @common "/out:$stage\IIDXStudio.exe" '/reference:System.Web.Extensions.dll' '/reference:System.Security.dll' "/reference:$stage\Microsoft.Web.WebView2.Core.dll" "/reference:$stage\Microsoft.Web.WebView2.WinForms.dll" @inputs
 if($LASTEXITCODE -ne 0){throw 'Host compilation failed'}
 Write-Output $stage
 if($Fixture -or $StageOnly){return}

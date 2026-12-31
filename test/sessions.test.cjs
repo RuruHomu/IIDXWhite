@@ -11,10 +11,12 @@ const score=g=>({gameStart:g.gameStart+.5,first:g.first+.5,at:g.at+.5});
 const earlier=game(120,22),last=game(950,34),middle=game(530,33);
 const games=[earlier,middle,last],scores=games.map(score);
 
-test('跨代 · 默认只对 34 代使用成绩识别，旧代单曲和成绩不重复',()=>{
+test('跨代 · 默认所有代按成绩筛选，旧代和新版原生检测不重复',()=>{
  const hits=combine(scores,games,[],[],false);
- assert.deepEqual(hits.map(r=>r.boundary?r.version:'成绩'),[22,33,'成绩']);
- assert.equal(hits[2],scores[2]);
+ assert.ok(hits.every(r=>!r.boundary));
+ assert.deepEqual(hits.map(r=>r.version),[22,33,34]);
+ assert.deepEqual(hits.map(r=>!!r.multiScore),[true,true,false]);
+ assert.equal(hits[2].first,scores[2].first);
  assert.deepEqual(hits.slice(0,2).map(r=>r.ordinal),[1,2]);
 });
 test('跨代 · 全部完整单曲忽略成绩过滤，切回原设置保留选项',()=>{
@@ -29,7 +31,7 @@ test('跨代 · 全部完整单曲忽略成绩过滤，切回原设置保留选�
 test('跨代 · 先用画面判断代数，缺确认时才参考之前的模式页',()=>{
  const menus=[{first:0,last:14,version:25},{first:620,last:640,version:34}];
  const missing={...earlier,version:0};
- assert.deepEqual(combine([], [missing,middle,last],menus,[],false).map(r=>r.version),[25,33]);
+ assert.deepEqual(combine([], [missing,middle,last],menus,[],false).map(r=>r.version),[25,33,34]);
  const noMenu={...middle,version:0};
  assert.equal(combine([score(noMenu)], [noMenu],[],[],false)[0].boundary,undefined);
 });

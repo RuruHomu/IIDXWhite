@@ -2,7 +2,7 @@
 const fs=require('node:fs'),path=require('node:path');
 const {randomUUID}=require('node:crypto');
 const {deliver,fillAndVerify,applyCover,submitBatch}=require('./bili-form.cjs');
-const {publishFields,drawCover}=require('./bili-settings.cjs');
+const {publishFields,groupFor,drawCover}=require('./bili-settings.cjs');
 const {clipTitle}=require('./export.cjs');
 const lamps={'-4':'ASSIST CLEAR','-3':'EASY CLEAR','-2':'CLEAR',0:'未白',1:'HARD CLEAR',2:'EX HARD CLEAR',3:'FULLCOMBO CLEAR'};
 // Existing recordings keep their original description. New installations
@@ -19,16 +19,19 @@ function postingFields(fields={}){
 }
 function meta(r,preferences=r.publish){
  const p=publishFields(preferences);
- let title=clipTitle(r);
+ const group=groupFor(r,p);
+ const title=clipTitle(r)+(Number.isInteger(r.copyIndex)&&r.copyIndex>1?' ('+r.copyIndex+')':'');
  const field=(label,value)=>value!=null&&value!==''?label+'：'+value:'';
- const details=r.dan?[(r.dan==='段位认定'?'':'段位认定　')+r.dan+' 合格']:r.boundary?['IIDX '+(r.gameVersion||'')+' 单曲实录']:[
+ const details=r.dan?[(r.dan==='段位认定'?'':'段位认定　')+r.dan+' 合格']:r.boundary?[
+  'IIDX '+(r.gameVersion?r.gameVersion+' ':'')+'单曲实录',r.level?'谱面等级：'+r.level+' 级':''
+ ]:[
   '曲名：'+r.title,'难度：'+r.chart+' '+r.level+' 级','通关：'+lamps[r.lamp],
   field('DJ LEVEL',r.dj),field('EX SCORE',r.score),field('BP',r.bp)
  ];
  const profile=r.posting||legacyPosting;
  let desc=details.concat([field('设备',profile.device),field('手法',profile.style),field('日期',r.date)]).filter(Boolean).join('\n');
  // Local paths and the original image never go to a page script.
- return {title,desc,tags:p.tags,category:'游戏',group:p.join?p.group:'',quiet:p.quiet,
+ return {title,desc,tags:p.tags,category:'游戏',group,quiet:!!group&&p.quiet,
    autoPublish:p.autoPublish,cover:p.autoPublish?p.cover:'',declaration:'内容无需标注'};
 }
 const labels={
@@ -55,7 +58,7 @@ function fingerprint(r){
  return [r.key,r.lamp,r.score,r.bp].join('|');
 }
 function newExports(rows,before){
- return rows.filter(r=>r.out&&!before.has(r.id)&&!phase(r));
+ return rows.filter(r=>r.out&&!r.cleared&&!r.submissionAttempted&&!r.uploaded&&!before.has(r.id)&&!phase(r));
 }
 function checkedFile(root,row){
  const dir=fs.realpathSync(path.join(root,'clips'));

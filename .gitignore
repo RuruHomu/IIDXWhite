@@ -5,6 +5,9 @@
 /areas.user.json
 /songs.user.json
 /upload-receipts.json
+/retention.json
+/retention.json.*.tmp
+obs-password.dpapi
 /daily.csv
 /ocr/
 *.traineddata.gz

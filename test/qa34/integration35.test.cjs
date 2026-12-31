@@ -176,7 +176,7 @@ test('1.3 · 剪辑方式切换持久化，完整单曲不擦除 34 代筛选条
  await nav(p,'离线剪辑');
  await shot(p,'offline');
  await p.click('#auto');
- assert.match(await read(p,'deliveryHint'),/34 代.*段位.*手动上传/);
+ assert.match(await read(p,'deliveryHint'),/自动上传 22–34 代.*单曲.*段位.*自动关闭/);
  await p.click('#auto');
  await nav(p,'设置');
  await p.click('#side2P');
@@ -190,7 +190,7 @@ test('1.3 · 剪辑方式切换持久化，完整单曲不擦除 34 代筛选条
   await nav(p,tab);
   assert.match(await read(p,id),/完整单曲/);
   await p.click('#auto');
-  assert.match(await read(p,'deliveryHint'),/仅自动上传合格段位.*手动上传/);
+  assert.match(await read(p,'deliveryHint'),/自动上传 22–34 代.*单曲.*段位.*自动关闭/);
   await p.click('#auto');
  }
  await nav(p,'设置');

@@ -1,5 +1,6 @@
 'use strict';
 const {OBSWebSocket}=require('obs-websocket-js');
+const {rejected}=require('./obs-credential.cjs');
 const fs=require('node:fs'),path=require('node:path');
 const {execFile}=require('node:child_process');
 const {promisify}=require('node:util');
@@ -50,9 +51,24 @@ class Recording{
   if(s.released)throw Error('OBS 连接已断开，请检查 OBS 输出设置');
   return bounded(s.ws,s.ws.call(name,args),this.timeout)
  }
+ async connect(ws,password,onConnected){
+  // obs-websocket-js omits authentication from connect()'s result. Only
+  // Hello with a challenge followed by Identified verifies a supplied secret.
+  let challenge=false;
+  const hello=({authentication:a}={})=>{challenge=!!(a?.challenge&&a?.salt)};
+  ws.once('Hello',hello);
+  try{
+   await bounded(ws,ws.connect('ws://127.0.0.1:'+this.port,password||undefined),this.timeout);
+  }catch(e){
+   // Never forward raw handshake/close text from a server on the wrong port.
+   if(e?.code===4009)throw Object.assign(Error(rejected),{code:4009});
+   throw Error('OBS 连接已断开');
+  }finally{ws.off('Hello',hello)}
+  await onConnected?.(!!password&&challenge);
+ }
  connectionError(err){
-  if(err.code===4009||/authentication/i.test(err.message))
-   return Error('OBS 密码不正确。请在「工具 → WebSocket 服务器设置 → 显示连接信息」复制服务器密码。');
+  if(err.code===4009)
+   return Object.assign(Error(rejected+'请在「工具 → WebSocket 服务器设置 → 显示连接信息」复制服务器密码。'),{code:4009});
   if(/ECONNREFUSED|connect failed|closed before|OBS 连接已断开|timeout|响应超时/i.test(err.message))
    return Error('连接不到本机 OBS。请打开 OBS，在顶部「工具 → WebSocket 服务器设置」开启服务器，确认端口为 '+this.port+' 后应用。');
   return err;
@@ -62,18 +78,16 @@ class Recording{
   if(this.port!==4455||!/^连接不到本机 OBS/.test(translated.message))return translated;
   try{
    const active=await running('obs64.exe');
-   const found=[path.join(process.env.ProgramFiles||'','obs-studio','bin','64bit','obs64.exe'),
-    ...['C','D','E','F'].map(x=>x+':/Steam/steamapps/common/OBS Studio/bin/64bit/obs64.exe')].some(file=>fs.existsSync(file));
-   const status=active?'已检测到 OBS 正在运行，但本机 WebSocket 端口没有响应。':found?'检测到本机已安装 OBS，请先启动它。':'未检测到正在运行的 OBS。若尚未安装，请点「下载 OBS」。';
+   const status=active?'已检测到 OBS 正在运行，但本机 WebSocket 端口没有响应。':'未检测到正在运行的 OBS，请先启动它。若尚未安装，请点「下载 OBS」。';
    return Error(status+'在 OBS 顶部「工具 → WebSocket 服务器设置」开启服务器，确认端口为 '+this.port+' 后点「应用」。');
   }catch{return translated}
  }
  // A probe has no ownership of recording or replay buffer state.
- async check({password}={}){
+ async check({password,onConnected}={}){
   if(this.session)throw Error('当前正在录制或连接 OBS');
   const ws=this.createSocket();
   try{
-   await bounded(ws,ws.connect('ws://127.0.0.1:'+this.port,password||undefined),this.timeout);
+   await this.connect(ws,password,onConnected);
    const v=await this.call({ws},'GetVersion');
    const r=await this.call({ws},'GetRecordStatus');
    return {ok:true,version:v.obsVersion||'',active:!!r.outputActive};
@@ -97,7 +111,7 @@ class Recording{
   s.owns=false;clearInterval(s.timer);s.timer=null;
   s.ws.disconnect().catch(()=>{});
  }
- async start({password,exe,beforeRecord}){
+ async start({password,onConnected,exe,beforeRecord}){
   if(this.session)throw Error('已有 OBS 会话');
   exe=String(exe||'').trim();
   if(exe&&!/^[\w .()-]+\.exe$/i.test(exe))throw Error('只填进程名，例如 spice64.exe，留空时手动结束');
@@ -112,16 +126,26 @@ class Recording{
    this.release(s);
   });
   ws.on('RecordStateChanged',e=>{
-   if(this.session!==s||!s.owns)return;
-   if(e.outputState==='OBS_WEBSOCKET_OUTPUT_STOPPED'){
-    if(s.stopSent){s.stopped=e;return}
+   if(this.session!==s||!s.startSent)return;
+   const beginning=['OBS_WEBSOCKET_OUTPUT_STARTING','OBS_WEBSOCKET_OUTPUT_STARTED'].includes(e.outputState);
+   if(s.stopSent){
+    if(beginning)s.ambiguous=true;
+    if(e.outputState==='OBS_WEBSOCKET_OUTPUT_STOPPED'){
+     if(s.stopped)s.ambiguous=true;
+     else s.stopped={outputPath:e.outputPath};
+    }
+    return;
+   }
+   // An OBS event can overtake the StartRecord reply. Once an unmatched
+   // stop arrives, GetRecordStatus could refer to somebody else's capture.
+   if(e.outputState==='OBS_WEBSOCKET_OUTPUT_STOPPED'||beginning&&s.seenStart){
     this.release(s);
     const error='录制已在 OBS 端结束，已解除进程监测。可离线导入原录像。';
     this.log(error+' '+(e.outputPath||''));this.onInterrupted?.({error,file:e.outputPath});
-   }
+   }else if(e.outputState==='OBS_WEBSOCKET_OUTPUT_STARTED')s.seenStart=true;
   });
   try{
-   await bounded(ws,ws.connect('ws://127.0.0.1:'+this.port,password||undefined),this.timeout);
+   await this.connect(ws,password,onConnected);
    if((await this.call(s,'GetRecordStatus')).outputActive)throw Error('OBS 已有录制，本程序不会停止它。请结束后离线导入。');
    if(this.session!==s)throw Error('OBS 连接已断开');
    if(beforeRecord){
@@ -133,6 +157,7 @@ class Recording{
     if(options.name&&(await call('GetProfileList')).currentProfileName!==options.name)throw Error('OBS 配置已变化，未开始录制。');
     s.video=options;
    }
+   s.startSent=true;s.startedAt=Date.now();
    await this.call(s,'StartRecord');
    if(this.session!==s)throw Error('OBS 连接丢失，请检查录制状态');
    s.owns=true;s.started=performance.now();
@@ -192,6 +217,14 @@ class Recording{
    // waitForFile also checks for a stable, readable file on disk.
    for(let i=0;!s.stopped&&s.owns&&i<30;i++)await sleep(100);
    const outputPath=s.stopped?.outputPath||reply.outputPath;
+   // An event-only or reply-only path can be edited, never recycled.
+   // Disagreement, an interleaved start or an extra stop also blocks upload.
+   const both=!!(s.stopped?.outputPath&&reply.outputPath);
+   if(s.ambiguous||both&&path.normalize(s.stopped.outputPath).toLowerCase()!==path.normalize(reply.outputPath).toLowerCase()){
+    s.sourceConfirmed=false;
+    throw Error('OBS 返回的录制信息存在冲突，已保留原录像。请核对后离线导入');
+   }
+   s.sourceConfirmed=!!(s.owns&&both);
    if(!outputPath)throw Error('OBS 未返回文件路径，请在 OBS 录制目录核对');
    return outputPath;
   }catch(e){

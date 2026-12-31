@@ -1,7 +1,7 @@
 'use strict';
 // Exercise the exact page driver without a network connection, account or MP4.
 const test=require('node:test'),assert=require('node:assert/strict');
-const {chromium}=require('playwright-core');
+const {browserOffline}=require('../qa34/lab.cjs');
 const fs=require('node:fs'),path=require('node:path');
 const {meta}=require('../../bili.cjs');
 const {BiliWindow,trusted,uploadURL}=require('../../bili-browser.cjs');
@@ -10,7 +10,7 @@ const pageBody=fs.readFileSync(path.join(__dirname,'mock.html'),'utf8');
 const sample=meta(require('./sample.cjs'),{join:true,group:'IIDX-11',quiet:true});
 const timing={readyMs:2000,pollMs:25,stepMs:480,settle:65,formMs:700,maxMs:2800};
 let browser;
-test.before(async()=>{browser=await chromium.launch({channel:'msedge',headless:true})});
+test.before(async()=>{browser=await browserOffline()});
 test.after(async()=>{await browser?.close()});
 async function fixture(t,spec={}){
  const context=await browser.newContext({serviceWorkers:'block'});

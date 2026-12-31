@@ -2,18 +2,21 @@
 
 // One menu, one final cursor choice, one course. Only collect numeric evidence,
 // not footage. Sampling uses the same clock as the ordinary result reader.
-const {identify,gameOver}=require('./mode-select.cjs');
+const {identify,gameOver,classSelect34}=require('./mode-select.cjs');
 const {isGame}=require('./generations.cjs');
 const path=require('node:path');
 const exec=require('node:util').promisify(require('node:child_process').execFile);
 const ff=path.join(__dirname,'ffmpeg.exe'),N=640*360;
-const VERSION='course-4';
+// This is part of the scan-cache key. A 1.3 / beta.3 miss must be scanned
+// again, while the recording and exported-segment identifiers stay stable.
+const VERSION='course-5';
 const verdict=g=>require('./goukaku.cjs').inspect(g);
 function choice(menu,m,t){
  if(!menu||menu.version!==m.version||t-menu.last>12){
   menu={version:m.version,first:t,last:t,samples:0};
  }
  menu.samples++;
+ delete menu.nextPage;
  if(!m.selected)delete menu.pick;
  else{
   if(!menu.pick||t-menu.last>1)menu.pick={first:t,count:0,best:0};
@@ -48,13 +51,17 @@ function summarize(c,stop){
  const gameStart=games[0].first,gameLast=games.at(-1).last;
  const exitAt=ok&&c.exit?.count>=2?c.exit.last:undefined;
  const end=Math.min(stop,exitAt!=null?exitAt+.5:last==null?gameLast+125:last+1);
- return {menuStart,menuEnd,version,selectedAt:pick.first,gameStart,gameLast,games:games.length,
+ // A CLASS SELECT page may have suggested a fast turn of the cursor between
+ // two coarse samples. Such candidates still require a real selected card
+ // in the 12 Hz re-read, including for truncated or unsuccessful courses.
+ const selectedAt=pick?.first??menuEnd;
+ return {menuStart,menuEnd,version,selectedAt,followedByClass:!!c.followedByClass,gameStart,gameLast,games:games.length,
    first:first??gameLast,at:positives[Math.floor(positives.length/2)]?.t??first??gameLast,
    resultLast:last??gameLast,side:[...sides][0]||'',pass:ok,course:true,validRun:ok,
-   start:Math.max(0,pick.first-.25),end,stop,ok,exitAt,
+   start:Math.max(0,selectedAt-.25),end,stop,ok,exitAt,
    warning:ok?'':failed?'段位未合格':'未检测到完整的段位合格画面'};
 }
-function createTracker({menuFrame=identify,playing=isGame,result=verdict,exitFrame=gameOver}={}){
+function createTracker({menuFrame=identify,playing=isGame,result=verdict,exitFrame=gameOver,classFrame=classSelect34}={}){
  const menus=[],courses=[];
  let menu=null,course=null;
  function close(t){
@@ -75,11 +82,21 @@ function createTracker({menuFrame=identify,playing=isGame,result=verdict,exitFra
    return;
   }
   if(menu&&t-menu.last>=.45){
-   // A fast confirmation can occupy only one 2 Hz sample. Keep a
-   // strong candidate, then require four dense samples in confirmMenu.
-   if(menu.pick&&(menu.samples>=2||menu.pick.best>=.82)&&!course)
+   // In 34 a very fast move and confirm can happen entirely between 2 Hz
+   // samples. Two CLASS SELECT headings justify revisiting the menu, never
+   // a pass on their own. A payment dialog can separate the two screens.
+   const recent34=menu.version===34&&t-menu.last<=35;
+   const choosing=recent34&&!course?.games.length&&classFrame(g);
+   if(choosing){
+    const prev=menu.nextPage;
+    menu.nextPage={last:t,count:prev&&t-prev.last<=.65?prev.count+1:1};
+   }
+   const next=recent34&&menu.nextPage?.count>=2;
+   if(!course&&(next||menu.pick&&(menu.samples>=2||menu.pick.best>=.82)))
     course={menu,games:[],observations:[],last:menu.last};
-   if(!menu.pick&&t-menu.last>12)menu=null;
+   if(next&&course)course.followedByClass=true;
+   if(choosing)return;
+   if(!menu.pick&&!recent34&&t-menu.last>12)menu=null;
   }
   if(!course)return;
   const c=course,events=c.observations,latest=events.at(-1);
@@ -133,18 +150,24 @@ async function range(f,start,seconds,fps=12){
  for(let i=0;i<stdout.length/N;i++)frames.push({g:stdout.subarray(i*N,(i+1)*N),t:start+(i+.5)/fps});
  return frames;
 }
-function confirmed(frames,version){
+function confirmed(frames,version,followedByClass=false,menuFrame=identify){
  let menu;
  for(const {t,g} of frames){
-  const m=identify(g);
+  const m=menuFrame(g);
   if(m)menu=choice(menu,m,t);
  }
- return menu?.version===version&&menu.pick?.count>=4?menu.pick:null;
+ if(menu?.version!==version||!menu.pick)return null;
+ const pick=menu.pick;
+ if(pick.count>=4)return pick;
+ // Only relax the fast-confirmation window for a strong final selection
+ // followed by an independently verified 34 class page, never a lone flash.
+ const adjacent=menu.last-pick.first<=(pick.count-1)/12+.025;
+ return version===34&&followedByClass&&pick.count>=2&&pick.best>=.82&&adjacent?pick:null;
 }
 // Re-read only the exit from CLASS. A final switch lasting less than a
 // coarse scan interval must not turn an ordinary credit into a course.
 async function confirmMenu(file,c){
- const pick=confirmed(await range(file,c.menuEnd-1.65,3),c.version);
+ const pick=confirmed(await range(file,c.menuEnd-1.65,3),c.version,c.followedByClass);
  if(!pick)return false;
  // Preserve the coarse selection when the dense window starts inside
  // it. A later confirmed re-selection takes priority over the coarse pick.

@@ -7,7 +7,19 @@ const {execFileSync}=require('node:child_process');
 const {sourceFor}=require('./media-source.cjs');
 const {clipTitle,safeName,nextOutput,segments,encodePlan}=require('../export.cjs');
 const {reference,findBlack,findTransition,difference,windowAt,refine,checkOutput,quietStart,CUT_VERSION,seconds}=require('../boundaries.cjs');
-const dir=path.join(__dirname,'v2'), source=path.join(dir,'practice.json');
+const dir=path.join(__dirname,'v2'), source=path.join(process.env.IIDX_TEST_FIXTURES||__dirname,'v2','practice.json');
+// Private fixtures can be kept outside the working tree. Test outputs always
+// stay in our own temp directory. Limit decoding and encoding on a live rig.
+function testPlan(row,input,out){
+ if(!process.env.IIDX_TEST_CPU)return encodePlan(row,input,out);
+ const plan=encodePlan(row,input,out,true,'libx264');
+ const args=plan.args;
+ args[args.indexOf('-threads')+1]='1';
+ for(let i=args.length-1;i>=0;i--)if(args[i]==='-i')args.splice(i,0,'-threads','1');
+ args.unshift('-filter_threads','1','-filter_complex_threads','1');
+ return plan;
+}
+const temporary=name=>path.join(require('node:os').tmpdir(),'iidx-'+name+'-'+require('node:crypto').randomUUID()+'.mp4');
 const prior=fs.existsSync(source)?JSON.parse(fs.readFileSync(source,'utf8')):null;
 const mediaTest=(name,fn)=>test(name,{skip:prior?false:'Requires local test/v2 recordings'},fn);
 const base={title:'曲名',chart:'SPA',lamp:1};
@@ -97,11 +109,11 @@ mediaTest('Short real load with a residual sound: verify both channels before an
   const edit={...r.edit,version:CUT_VERSION,startFrame:first,lastFrame:undefined};
   const sample={...r,edit,lamp:1,start:seconds(first),end:seconds(first)+1};
   const ff=path.join(__dirname,'../ffmpeg.exe');
-  const tmp=path.join(__dirname,'boundaries','lead-'+process.pid+'.mp4');
+  const tmp=temporary('lead');
   const pcm=(file,t)=>execFileSync(ff,['-v','error','-ss',String(t),'-i',file,'-vn','-t','0.2','-ar','48000','-ac','2','-f','s16le','pipe:1'],{windowsHide:true});
   assert.ok(pcm(r.f,sample.start).some(v=>v!==0));
   try {
-    execFileSync(ff,encodePlan(sample,r.f,tmp).args,{windowsHide:true});
+    execFileSync(ff,testPlan(sample,r.f,tmp).args,{windowsHide:true});
     assert.equal(await checkOutput(tmp,edit),undefined);
     assert.deepEqual(pcm(tmp,0),Buffer.alloc(9600*4));
     const old=prior.rows.find(x=>x.out);
@@ -124,8 +136,8 @@ mediaTest('Real 443-second result hold: decode a short splice, validate audio an
   assert.ok(row.edit.omit[1]-row.edit.omit[0]>430);
   // Only exercise the tail here. This test never saves a score or writes a lamp.
   const sample={...row,start:row.edit.resultFirst-1,lamp:1};
-  const testPath=path.join(__dirname,'boundaries','splice-'+process.pid+'.mp4');
-  const {args,duration}=encodePlan(sample,sample.f,testPath);
+  const testPath=temporary('splice');
+  const {args,duration}=testPlan(sample,sample.f,testPath);
   assert.equal(segments(sample).length,2);
   assert.equal(duration,11);
   try{

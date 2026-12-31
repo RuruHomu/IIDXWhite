@@ -110,35 +110,59 @@ function loadDigits(font,w,h){
   throw Error('数字识别模板缺失或格式不兼容，请重新解压完整版本');
  return {w,h,n,bank:fonts[font].map(a=>Float32Array.from(a))};
 }
+// Video scaling can soften the open corner of a 6 until it resembles an 8.
+// Ask a second set of softened glyphs to confirm borderline large digits.
+// Both readings must agree. Never turn a weak patch into a number.
+function softened(a){
+ const w=18,n=a.length,v=new Float32Array(n);
+ for(let i=0;i<n;i++){
+  const l=i%w===0?i:i-1,r=i%w===w-1?i:i+1;
+  const row=p=>a[l+p]+2*a[i+p]+a[r+p];
+  v[i]=2*row(0)+row(i<w?0:-w)+row(i>=n-w?0:w);
+ }
+ const mean=v.reduce((s,x)=>s+x,0)/n;
+ const norm=Math.sqrt(v.reduce((s,x)=>s+(x-mean)**2,0));
+ return v.map(x=>(x-mean)/norm);
+}
 function readDigits(g,x,y,small=false){
  digits??={large:loadDigits('large',36,30),small:loadDigits('small',21,23)};
  const {w,h,n,bank}=small?digits.small:digits.large;
  const sample=new Float32Array(n);
  let text='';
  for(let j=0;j<4;j++){
-  const left=Math.round(x+(small?21:36.2)*j),scores=Array(10).fill(-1);
-  let peak=0;
-  for(let dy=-2;dy<=2;dy++)for(let dx=-2;dx<=2;dx++){
-   let i=0,s=0,t=0;
-   for(let v=0;v<h;v+=2)for(let u=0;u<w;u+=2){
-    const val=g[(y+dy+v)*1920+left+dx+u];
-    s+=val;t+=val*val;sample[i++]=val;
-    if(!dy&&!dx&&u>=4&&u<w-3&&v>=3&&v<h-3&&val>peak)peak=val;
+  const left=Math.round(x+(small?21:36.2)*j);
+  function match(refs){
+   const scores=Array(10).fill(-1);
+   let peak=0;
+   for(let dy=-2;dy<=2;dy++)for(let dx=-2;dx<=2;dx++){
+    let i=0,s=0,t=0;
+    for(let v=0;v<h;v+=2)for(let u=0;u<w;u+=2){
+     const val=g[(y+dy+v)*1920+left+dx+u];
+     s+=val;t+=val*val;sample[i++]=val;
+     if(!dy&&!dx&&u>=4&&u<w-3&&v>=3&&v<h-3&&val>peak)peak=val;
+    }
+    const den=Math.sqrt(Math.max(0,t-s*s/n));
+    if(den<10*Math.sqrt(n))continue;
+    for(let d=0;d<10;d++){
+     let p=0;
+     const ref=refs[d];
+     for(i=0;i<n;i++)p+=sample[i]*ref[i];
+     scores[d]=Math.max(scores[d],p/den);
+    }
    }
-   const den=Math.sqrt(Math.max(0,t-s*s/n));
-   if(den<10*Math.sqrt(n))continue;
-   for(let d=0;d<10;d++){
-    let p=0;
-    const ref=bank[d];
-    for(i=0;i<n;i++)p+=sample[i]*ref[i];
-    scores[d]=Math.max(scores[d],p/den);
-   }
+   const q=Math.max(...scores),d=scores.indexOf(q);scores[d]=-1;
+   return {q,d,peak,gap:q-Math.max(...scores)};
   }
-  const q=Math.max(...scores),d=scores.indexOf(q);scores[d]=-1;
+  const {q,d,peak,gap}=match(bank);
   if(!text&&q<.5&&peak<155)continue;
   // A partially read leading digit must not turn a four-digit previous
   // record into a small, seemingly beatable one.
-  if(q<.72||q-Math.max(...scores)<.029)return null;
+  if(q<.72)return null;
+  if(gap<.029){
+   if(small||q<.8||gap<.012)return null;
+   const b=match(digits.blurred??=bank.map(softened));
+   if(b.q<.9||b.gap<.037||b.d!==d)return null;
+  }
   text+=d;
  }
  return text?+text:null;

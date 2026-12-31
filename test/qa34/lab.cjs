@@ -9,7 +9,7 @@ const {spawn} = require('node:child_process');
 const {once} = require('node:events');
 const {createInterface} = require('node:readline');
 const root = path.resolve(__dirname, '../..');
-const allow = new Set(['view','list','daily','changelog','savePlayer','savePublish','savePosting','importCharts']);
+const allow = new Set(['view','list','daily','changelog','savePlayer','saveRetention','savePublish','savePosting','importCharts']);
 const guard = path.join(__dirname, 'deny-network.cjs');
 
 async function disposable(t, {source = root, data = null} = {}) {
@@ -55,7 +55,8 @@ async function disposable(t, {source = root, data = null} = {}) {
     for (const k of Object.keys(env)) if (/^(IIDX_|NODE_OPTIONS$)/i.test(k)) delete env[k];
     Object.assign(env, {IIDX_DESKTOP:'1', IIDX_DATA:dir, IIDX_NO_UPLOAD:'0',
       IIDX_HEADLESS:'1', NODE_PATH:path.join(root,'node_modules')});
-    app = spawn(process.execPath,['--require',guard,makeSource('assistant.cjs')], {
+    const runtime=source!==root&&fs.existsSync(makeSource('node.exe'))?makeSource('node.exe'):process.execPath;
+    app = spawn(runtime,['--require',guard,makeSource('assistant.cjs')], {
       windowsHide:true,cwd:dir,env,stdio:['pipe','pipe','pipe']
     });
     app.stderr.setEncoding('utf8');
@@ -112,12 +113,13 @@ async function desktop(t,browser,options={}) {
   const {source} = lab;
   const errors = [], external = [];
   const context = await browser.newContext({
-    offline:true, serviceWorkers:'block', deviceScaleFactor:1.5, viewport:{width:1220,height:800}
+    offline:true, serviceWorkers:'block', deviceScaleFactor:options.scale||1.5, viewport:options.viewport||{width:1220,height:800}
   });
   await context.route('**/*', async route => {
     const u=new URL(route.request().url());
     if (u.origin === 'https://iidx.local' && ['/workbench.html','/mascot.png'].includes(u.pathname)) {
-      return route.fulfill({path:path.join(source,u.pathname.slice(1)),
+      const web=fs.existsSync(path.join(source,'web','workbench.html'))?path.join(source,'web'):source;
+      return route.fulfill({path:path.join(web,u.pathname.slice(1)),
         contentType:u.pathname.endsWith('html')?'text/html; charset=utf-8':'image/png'});
     }
     external.push(u.href);
@@ -131,6 +133,7 @@ async function desktop(t,browser,options={}) {
   let picked = lab.folder;
   await p.exposeFunction('qa34request', body => {
     if(body.op === 'pickFolder') {lab.ops.push(body);return picked;}
+    if(body.op === 'obsLaunch' && options.onLaunch) {lab.ops.push(body);return options.onLaunch(body);}
     return lab.ask(body);
   });
   await p.addInitScript(() => {
@@ -168,7 +171,8 @@ async function desktop(t,browser,options={}) {
 async function browserOffline() {
   return require('playwright-core').chromium.launch({
     headless:true,channel:'msedge',
-    args:['--disable-background-networking','--host-resolver-rules=MAP * ~NOTFOUND']
+    args:['--disable-background-networking','--host-resolver-rules=MAP * ~NOTFOUND',
+      '--disable-gpu','--disable-extensions','--disable-sync','--no-first-run','--mute-audio']
   });
 }
 module.exports = {root,disposable,desktop,browserOffline};

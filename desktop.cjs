@@ -7,7 +7,7 @@ function write(data){process.stdout.write('@iidx@'+JSON.stringify(data)+'\n')}
 function call(command,args){
  return new Promise((resolve,reject)=>{
   const seq=++serial;
-  const timer=setTimeout(()=>{pending.delete(seq);reject(Error('应用窗口未响应，请检查原窗口'))},65000);
+  const timer=setTimeout(()=>{pending.delete(seq);reject(Error('应用窗口未响应，请检查原窗口'))},command==='obsLaunch'?300000:65000);
   pending.set(seq,{resolve,reject,timer});
   write({t:'native',command,args,seq});
  });

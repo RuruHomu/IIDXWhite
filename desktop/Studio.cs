@@ -18,16 +18,17 @@ namespace IIDX {
   readonly Process node=new Process();
   Task<CoreWebView2Environment> member;
   bool started,closingCheck,closing,failed;
+  protected override bool ShowWithoutActivation { get { return App.Smoke || base.ShowWithoutActivation; } }
   public Studio(){
    Text=App.Caption+"   ·   IIDX 22–34";Icon=App.Icon;
    StartPosition=FormStartPosition.CenterScreen;MinimumSize=new Size(830,630);
-   Size=new Size(1230,970);BackColor=Color.FromArgb(13,18,27);
+   Size=new Size(1230,970);BackColor=Color.FromArgb(17,12,35);
    if(App.Smoke){Opacity=0;ShowInTaskbar=false;}
 #if IIDX_FIXTURE
    Opacity=0;ShowInTaskbar=false;
 #endif
    welcome.Dock=DockStyle.Fill;welcome.Text="正在载入曲库和识别模板…";
-   welcome.Font=new Font("Microsoft YaHei UI",13);welcome.ForeColor=Color.FromArgb(118,234,214);
+   welcome.Font=new Font("Microsoft YaHei UI",13);welcome.ForeColor=Color.FromArgb(245,199,235);
    welcome.TextAlign=ContentAlignment.MiddleCenter;
    Controls.Add(ui);Controls.Add(welcome);welcome.BringToFront();
    Shown+=async(o,e)=>{try{await Start();}catch(Exception ex){Error(ex.Message);}};

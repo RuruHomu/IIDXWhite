@@ -156,7 +156,7 @@ function integrated(t){
  return a;
 }
 const original=['r1035','r1190','r131','r1340','r1547','r1698','r1843.5','r300','r81','r879'];
-const file1P=name=>path.resolve(__dirname,name+'.png');
+const file1P=name=>path.resolve(process.env.IIDX_TEST_FIXTURES||__dirname,name+'.png');
 const rightAvailable=scores.every(([s])=>fs.existsSync(basename(s)))&&fs.existsSync(ff);
 const leftAvailable=original.every(s=>fs.existsSync(file1P(s)));
 test('34 · scene tracking and local 1P / 2P / DP result image regression',async t=>{

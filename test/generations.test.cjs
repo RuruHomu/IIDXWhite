@@ -21,10 +21,10 @@ function lanes(side,dx=0){
  }
  return g;
 }
-function result(family,side,dy=0,one=false){
+function result(family,side,dy=0,one=false,shift=0){
  const g=Buffer.alloc(dims,87);
  const [right,left,y,gap,w]=[[556,20,131,52,64],[454,6,132,72,50],[461,10,137,68,50]][family-1];
- const x=side==='2P'?right:left;
+ const x=(side==='2P'?right:left)+shift;
  for(const [index,v] of bank.captions[family-1].entries()){
   if(one&&index)break;
   const q=Buffer.from(v,'base64');
@@ -81,6 +81,24 @@ test('Multi · 三组布局的通关与失误标签须成对出现，容忍轻�
  }
 });
 
+test('Multi · 早期左侧面板平移必须同时确认两行，DP 不变成 SP',()=>{
+ const panel=result(1,'1P',1,false,108);
+ assert.equal(resultPanel(panel)?.side,'1P');
+ assert.equal(resultPanel(result(1,'1P',1,true,108)),undefined);
+ for(const side of ['1P','DP']){
+  const h=scan([[lanes(side),130],[flat,3],[panel,12],[wipe(23),3]]);
+  assert.equal(h.length,1);assert.equal(h[0].side,side);
+ }
+});
+test('Multi · 一首完成后仍有无结算长段时，保留该原片，段位内不重复报错',()=>{
+ const t=createTracker();let n=0;
+ for(const [buf,count] of [[run,140],[flat,4],[score,10],[wipe(23),14],[run,90],[flat,50]]){
+  for(let i=0;i<count;i++)t.push(buf,.25+n++/2);
+ }
+ const found=t.finish(n/2);
+ assert.equal(found.length,1);assert.equal(t.unresolved(found),true);
+ assert.equal(t.unresolved([...found,{menuStart:80,first:83,end:n/2}]),false);
+});
 test('Multi · 演示、短暂经过、结算截屏和错侧不出片',()=>{
  for(const stages of [
   [[score,30]],

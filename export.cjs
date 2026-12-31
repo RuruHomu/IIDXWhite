@@ -10,7 +10,7 @@ function clipTitle(row) {
   if (row.boundary) return '【IIDX'+edition+'】'+(row.title||'单曲');
   if (!row.title || !/^(SP[BNAHL]|DP[NAHL])$/.test(row.chart) || !Number.isInteger(row.lamp) || !codes[row.lamp])
     throw new Error('未能确认成片的曲名、谱面或灯色，已跳过');
-  return '【IIDX34】'+row.title.trim()+' '+row.chart+' '+codes[row.lamp];
+  return '【IIDX'+edition+'】'+row.title.trim()+' '+row.chart+' '+codes[row.lamp];
 }
 
 function safeName(title) {
@@ -23,7 +23,7 @@ function nextOutput(folder,title) {
   for(let i=1; i<=9999; i++) {
     const base=path.resolve(folder,name+(i===1?'':' ('+i+')'));
     if (!['.mp4','.json','.part.mp4'].some(ext=>fs.existsSync(base+ext)))
-      return {base,file:base+'.mp4',tmp:base+'.part.mp4'};
+      return {base,file:base+'.mp4',tmp:base+'.part.mp4',...(i>1?{copyIndex:i}:{})};
   }
   throw new Error('同名文件太多，请检查输出目录');
 }

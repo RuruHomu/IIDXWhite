@@ -62,7 +62,10 @@ function possible(g,points,offset){
  return n>=20;
 }
 function make(sets){
- return sets.map(({version,header,label,exit})=>({version,header:prepare(header),label:prepare(label),exit:exit&&prepare(exit)}));
+ return sets.map(({version,header,label,exit,card,crest,courseHeader})=>({
+  version,header:prepare(header),label:prepare(label),exit:exit&&prepare(exit),
+  card:card&&prepare(card),crest:crest&&prepare(crest),courseHeader:courseHeader&&prepare(courseHeader)
+ }));
  function prepare({rect,list}){
   return {rect,list:list.map(v=>{
    const data=Buffer.from(v,'base64');
@@ -91,6 +94,18 @@ function aligned(g,part,ratio,threshold){
  return offset===undefined?null:{high,offset};
 }
 let models;
+// The Japanese and English 34 menus share a moving illustration, but the
+// lettering on the selected card changes with the language. Check two scales
+// at the *enlarged* position only. The small unselected cards are elsewhere.
+function activeCard(g,model,offset){
+ const whole=match(g,model.card,.22,offset);
+ const top=match(g,model.crest,.22,offset);
+ // A central payment dialog can cover the caption and lower half. Only
+ // accept a partial card if its upper part is an especially close match.
+ if(top>=.85&&whole>=.40)return top;
+ if(whole>=.70&&top>=.60)return whole*.65+top*.35;
+ return -1;
+}
 function identify(gray){
  models??=make(require('./mode-select.json'));
  let high=.84,model,offset;
@@ -102,6 +117,13 @@ function identify(gray){
  // Use the same offset for the selection as the heading. Never search
  // the entire row, which would also match a neighbouring CLASS icon.
  let score=match(gray,model.label,.32,offset);
+ if(model.card&&score<.69){
+  const art=activeCard(gray,model,offset);
+  // A still-visible heading over a blanked-out card is not a new choice.
+  // A legible following option, even for a single frame, still cancels it.
+  if(art<0&&score===-1&&match(gray,model.card,.18,offset)===-1)return null;
+  score=Math.max(score,art);
+ }
  // PENDUAL has light and dark phases. While fading, the dimmer heading
  // can win one pixel off and wrongly clear a real CLASS selection. Accept
  // fainter edges only if BOTH parts match more strictly at one offset.
@@ -115,9 +137,17 @@ function identify(gray){
  }
  return {version:model.version,heading:high,score,selected:score>=.69};
 }
+// CLASS SELECT follows MODE SELECT and must never count as the selected
+// mode or as a pass. It can corroborate a sub-second final confirmation.
+function classSelect34(gray){
+ if(!(gray instanceof Uint8Array)||gray.length!==W*360)return false;
+ models??=make(require('./mode-select.json'));
+ const part=models.find(m=>m.version===34)?.courseHeader;
+ return !!part&&!!aligned(gray,part,.43,.89);
+}
 function gameOver(gray,version){
  models??=make(require('./mode-select.json'));
  const model=models.find(m=>m.version===version);
  return !!model?.exit&&!!aligned(gray,model.exit,.18,.66);
 }
-module.exports={descriptor,make,match,identify,gameOver};
+module.exports={descriptor,make,match,identify,gameOver,classSelect34};

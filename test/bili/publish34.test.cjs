@@ -5,7 +5,7 @@ const {test,before,after}=require('node:test'),assert=require('node:assert/stric
 const fs=require('node:fs'),path=require('node:path'),os=require('node:os');
 const cp=require('node:child_process');
 const {PNG}=require('pngjs');
-const {chromium}=require('playwright-core');
+const {browserOffline}=require('../qa34/lab.cjs');
 const {BiliWindow,uploadURL}=require('../../bili-browser.cjs');
 const {DeliveryQueue,meta,phase,publishFields}=require('../../bili.cjs');
 const {drawCover}=require('../../bili-settings.cjs');
@@ -15,7 +15,7 @@ const sample=require('./sample.cjs');
 const pageBody=fs.readFileSync(path.join(__dirname,'creator34.html'),'utf8');
 const timing={readyMs:3000,startMs:1500,pollMs:20,maxMs:5000,stepMs:400,settle:60,formMs:800,coverMs:650,receiptMs:400};
 let browser;
-before(async()=>{browser=await chromium.launch({channel:'msedge',headless:true})});
+before(async()=>{browser=await browserOffline()});
 after(async()=>{await browser?.close()});
 function folder(t){
  const root=fs.mkdtempSync(path.join(os.tmpdir(),'IIDX-离线投稿-'));
@@ -128,6 +128,27 @@ test('实际解码 JPG、JPEG、WebP，损坏图片不得作为新稿封面',asy
  }
  assert.deepEqual(new Set(picked),new Set(images));
 });
+test('1.4 · 不同代的 12、11 级和未识别等级同页独立分配，禁推随每稿生效',async t=>{
+ const {queue,rows,app,summary,actions}=await fixture(t,{},3);
+ Object.assign(rows[0],{gameVersion:34,level:12});
+ Object.assign(rows[1],{gameVersion:27,boundary:true,level:11,title:'单曲 01 · 2026-12-29'});
+ Object.assign(rows[2],{gameVersion:22,boundary:true,title:'单曲 02 · 2026-12-29'});
+ delete rows[2].level;
+ const rules=[{level:12,group:'IIDX-12'},{level:11,group:'IIDX-11'}];
+ const run=queue.dispatch(rows,{publish:{join:true,groupMode:'level',groupRules:rules,quiet:true}});
+ rules[0].group='已被修改';rules.reverse();await run;
+ phases(rows,['ready','ready','ready']);
+ assert.equal(app.tabs.size,1);const out=await summary();
+ assert.equal(out.forbidden+out.opened+out.submits,0);
+ assert.equal(actions.filter(([name])=>name==='choose').length,3);
+ assert.deepEqual(out.rows.map(r=>r.group),['IIDX-12','IIDX-11','']);
+ assert.deepEqual(out.rows.map(r=>r.quiet),[true,true,false]);
+ assert.deepEqual(out.rows.map(r=>r.title),rows.map(r=>meta(r).title));
+ assert.deepEqual(out.rows.map(r=>r.declaration),rows.map(()=>'内容无需标注'));
+ for(const row of rows)await queue.verify(row);
+ phases(rows,['ready','ready','ready']);
+ assert.equal((await summary()).submits,0);
+});
 test('默认同页多稿，不分 P，逐稿创作声明、空标签、复核不覆盖手动修改',async t=>{
  const {queue,rows,app,page,summary,actions}=await fixture(t);
  await queue.dispatch(rows,{publish:{tags:''}});
@@ -135,7 +156,7 @@ test('默认同页多稿，不分 P，逐稿创作声明、空标签、复核不
  const out=await summary();
  assert.equal(app.tabs.size,1);assert.equal(out.forbidden+out.opened+out.submits,0);
  assert.equal(actions.filter(([name])=>name==='choose').length,2);
- assert.deepEqual(await queue.groups(),['IIDX-111','IIDX-11','IIDX-10','我的 AAA']);
+ assert.deepEqual(await queue.groups(),['IIDX-111','IIDX-11','IIDX-10','我的 AAA','IIDX-12']);
  for(const [i,r] of out.rows.entries()){
   assert.equal(r.title,meta(rows[i]).title);assert.equal(r.trusted,true);
   assert.equal(r.declaration,'内容无需标注');assert.equal(r.declarations,1);assert.deepEqual(r.tags,[]);

@@ -11,6 +11,12 @@ namespace IIDX {
     while(--retries>0&&await w.ExecuteScriptAsync("!!(window.chrome.webview&&latest?.desktop&&latest.noUpload&&latest.count>=14186&&latest.catalog?.inf>=11000&&latest.catalog?.manual===0&&document.getElementById('manualCharts')&&document.getElementById('captureMode')?.value==='auto'&&document.querySelectorAll('#nav button').length===6&&document.getElementById('publishing').hidden&&document.getElementById('pickFiles').hidden===false)")!="true")
      await Task.Delay(100);
     if(retries==0)throw new Exception("工作台未能完成离线自检");
+    if(await w.ExecuteScriptAsync(@"!!(document.getElementById('obsPasswordHelp') &&
+      document.getElementById('obsRemember')?.checked === false &&
+      document.getElementById('obsChange') && document.getElementById('obsClear') &&
+      latest.obsCredential?.saved === false && latest.obsCredential.stored === false &&
+      latest.obsCredential.temporary === false && !('password' in latest.obsCredential))")!="true")
+     throw new Exception("首次启动的 OBS 密码设置校验失败");
     using(var f=File.OpenWrite(Path.Combine(App.Data,"工作台.png")))await w.CapturePreviewAsync(CoreWebView2CapturePreviewImageFormat.Png,f);
     await w.ExecuteScriptAsync("api('selfcheck').then(v=>window.selfCheck=v,e=>window.selfCheck={error:e.message})");
     retries=500;

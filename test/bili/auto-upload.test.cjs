@@ -4,7 +4,7 @@
 const {test,before,after}=require('node:test');
 const assert=require('node:assert/strict');
 const fs=require('node:fs'),path=require('node:path'),os=require('node:os');
-const {chromium}=require('playwright-core');
+const {browserOffline}=require('../qa34/lab.cjs');
 const {BiliWindow,uploadURL}=require('../../bili-browser.cjs');
 const {DeliveryQueue,meta,phase}=require('../../bili.cjs');
 const {deliver}=require('../../bili-form.cjs');
@@ -13,7 +13,7 @@ const sample=require('./sample.cjs');
 const html=fs.readFileSync(path.join(__dirname,'mock.html'),'utf8');
 const timing={readyMs:2000,startMs:400,pollMs:30,maxMs:2500,stepMs:500,settle:60,formMs:800};
 let browser;
-before(async()=>{browser=await chromium.launch({channel:'msedge',headless:true})});
+before(async()=>{browser=await browserOffline()});
 after(async()=>{await browser?.close()});
 
 async function offline(t,options={}){

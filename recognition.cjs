@@ -92,6 +92,8 @@ function titleScore(input,song){
  const a=norm(input),special=symbolic(input);
  if(!a)return special.length>=2&&special===symbolic(song.title)?1:0;
  let score=similarity(a,norm(song.title));
+ // The arcade's infinity glyph often reads as two joined lower-case o's.
+ if(String(song.title).includes('∞'))score=Math.max(score,similarity(a,norm(song.title.replaceAll('∞','oo'))));
  for(const alias of song.alias||[]){
   const b=norm(alias);
   if(b.length>=2&&a===b)score=1;
@@ -154,7 +156,7 @@ function textImage(im,key,custom,variant=0){
  for(let i=0;i<h;i++)for(let j=0;j<w;j++){
   const p=4*((y+i)*im.width+x+j);
   let r=im.data[p],g=im.data[p+1],b=im.data[p+2];
-  const c=key==='artist'?Math.min(r,g,b):key==='title'?(variant===2?Math.min(r,g,b):r):Math.max(r,g,b);
+  const c=key==='artist'?Math.min(r,g,b):key==='title'?(variant===2?Math.min(r,g,b):variant===3?Math.max(r,g,b):r):Math.max(r,g,b);
   pixels[k++]=c;hist[c]++;
  }
  function at(p){let n=0;for(let i=0;i<256;i++)if((n+=hist[i])>=p*pixels.length)return i;return 255}

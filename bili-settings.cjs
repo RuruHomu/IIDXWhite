@@ -23,6 +23,35 @@ function tagList(source=defaults){
  }
  return tags;
 }
+// The only routing key is the chart level reported on this play's result.
+function routing(fields,join,group){
+ const mode=fields.groupMode??'single';
+ if(!['single','level'].includes(mode))throw Error('请选择合集分配方式');
+ if(mode==='single'){
+  if(join&&!group)throw Error('请填写完整的合集名称');
+  return {};
+ }
+ const rules=fields.groupRules??[];
+ if(!Array.isArray(rules)||rules.length>12)throw Error('按等级分配最多设置 12 条规则');
+ const seen=new Set();
+ const groupRules=rules.map(item=>{
+  const level=item?.level;
+  if(!Number.isInteger(level)||level<1||level>12)throw Error('请选择 1 至 12 级的谱面等级');
+  if(seen.has(level))throw Error(level+' 级已指定合集，请勿重复设置');
+  seen.add(level);
+  const group=text(item.group,'合集名称');
+  if(!group)throw Error('请填写 '+level+' 级的完整合集名称');
+  return {level,group};
+ });
+ if(join&&!groupRules.length)throw Error('请至少为一个等级指定合集');
+ return {groupMode:mode,groupRules};
+}
+function groupFor(row,p){
+ if(!p.join)return '';
+ if(p.groupMode!=='level'||row.dan||row.course)return p.group;
+ const level=typeof row.level==='string'&&/^(?:[1-9]|1[0-2])$/.test(row.level)?Number(row.level):row.level;
+ return p.groupRules.find(rule=>rule.level===level)?.group??p.group;
+}
 // A missing flag on old data is always off. In particular, string values
 // such as "true" cannot grant permission to submit a video.
 function publishFields(fields={}, {checkFolder=false}={}){
@@ -33,7 +62,7 @@ function publishFields(fields={}, {checkFolder=false}={}){
  if(!['recommend','local'].includes(cover))throw Error('请选择推荐封面或本地图片');
  const folder=text(fields.folder,'封面文件夹').replace(/^"(.+)"$/,'$1');
  const group=text(fields.group,'合集名称');
- if(join&&!group)throw Error('请填写完整的合集名称');
+ const routingFields=routing(fields,join,group);
  if(autoPublish&&cover==='local'){
   if(!folder||!path.isAbsolute(folder))throw Error('请选择封面文件夹或填写完整路径');
   if(checkFolder){
@@ -41,7 +70,7 @@ function publishFields(fields={}, {checkFolder=false}={}){
    catch{throw Error('无法读取封面文件夹，请检查路径和访问权限')}
   }
  }
- return {autoPublish,cover,folder,join,group,quiet,tags:tagList(fields.tags)};
+ return {autoPublish,cover,folder,join,group,...routingFields,quiet,tags:tagList(fields.tags)};
 }
 
 function hash(value){return createHash('sha256').update(value).digest('hex')}
@@ -137,4 +166,4 @@ async function drawCover(row,state,save){
  }
  throw Error('文件夹里没有可用图片，请放入能正常打开的 JPG、PNG 或 WebP 图片');
 }
-module.exports={publishFields,tagList,drawCover};
+module.exports={publishFields,groupFor,tagList,drawCover};

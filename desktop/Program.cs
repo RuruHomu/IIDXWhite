@@ -10,9 +10,9 @@ using Microsoft.Web.WebView2.Core;
 using Microsoft.Web.WebView2.WinForms;
 using System.Runtime.InteropServices;
 [assembly: System.Reflection.AssemblyTitle("IIDX 白灯录像助手")]
-[assembly: System.Reflection.AssemblyVersion("1.3.0.2")]
-[assembly: System.Reflection.AssemblyFileVersion("1.3.0.2")]
-[assembly: System.Reflection.AssemblyInformationalVersion("1.3.0-beta.2")]
+[assembly: System.Reflection.AssemblyVersion("1.4.0.4")]
+[assembly: System.Reflection.AssemblyFileVersion("1.4.0.4")]
+[assembly: System.Reflection.AssemblyInformationalVersion("1.4.0-beta.4")]
 
 namespace IIDX {
  using Map=Dictionary<string,object>;
@@ -41,7 +41,7 @@ namespace IIDX {
    }else MessageBox.Show(message,Caption,MessageBoxButtons.OK,MessageBoxIcon.Warning);
   }
   public static WebView2 View(){
-   return new WebView2 {Dock=DockStyle.Fill,DefaultBackgroundColor=Color.FromArgb(13,18,27),AllowExternalDrop=false};
+   return new WebView2 {Dock=DockStyle.Fill,DefaultBackgroundColor=Color.FromArgb(17,12,35),AllowExternalDrop=false};
   }
   public static void Secure(CoreWebView2 w,bool local){
    var s=w.Settings;

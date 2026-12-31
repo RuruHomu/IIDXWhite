@@ -95,6 +95,12 @@ function resultPanel(g,previous){
   const strength=resultAt(g,d,side,0,0);
   if(strength)return {family:d.family,side,dx:0,dy:0,strength};
  }
+ // A translated early score panel keeps the captions to the right of
+ // the numeric columns. The fine reader verifies both column headings.
+ for(let dy=-2;dy<=2;dy++)for(let dx=102;dx<=114;dx++){
+  const strength=resultAt(g,captions[0],'1P',dx,dy);
+  if(strength)return {family:1,side:'1P',dx,dy,strength};
+ }
  for(const d of captions)for(const side of ['2P','1P']){
   const extra=side==='1P'&&d.family<3?6:2;
   for(let dy=-2;dy<=2;dy++)for(let dx=-extra;dx<=extra;dx++){
@@ -155,14 +161,20 @@ function identifyWipe(g,family=0,coarse=true){
  return {version:quality>=.76?version:0,quality,mask};
 }
 function createTracker(){
- let game=null,result=null,lastPanel=null,completed=[];
+ let game=null,result=null,lastPanel=null,completed=[],incomplete=[];
+ function lost(){
+  if(game&&game.n>=24&&game.last-game.start>=20)incomplete.push({start:game.start,end:game.last});
+  game=null;
+ }
  function complete(){
+  if(result&&result.n<2)incomplete.push({start:result.gameStart,end:result.gameLast});
   if(result&&result.n>=2&&result.last-result.first>=.38){
    const {first,last,n,gameStart,gameLast,side,family,quality,version}=result;
    completed.push({
     gameStart,gameLast,first,resultLast:last,n,side,family,
     at:Math.max(first,Math.min(first+3,last-.2)),
     start:Math.max(0,gameStart-1),end:last,pass:false,
+    ...(result.pageStarts?.length?{pageStarts:result.pageStarts}:{}),
     validRun:true,ok:true,version,wipeConfidence:+quality.toFixed(4)
    });
   }
@@ -177,6 +189,7 @@ function createTracker(){
    // same play, unless a new playfield has actually started.
    const panel=resultPanel(g,lastPanel);
    if(panel&&panel.family===result.family&&panel.side===lastPanel.side){
+    if(t-result.last>1.5)(result.pageStarts??=[]).push(t);
     result.last=t;result.n++;lastPanel=panel;
     result.quality=0;result.version=0;result.restarted=0;return;
    }
@@ -188,9 +201,10 @@ function createTracker(){
    if(t-result.last>60||result.version&&t-result.last>5.5||result.restarted>=2)complete();
    else return;
   }
-  if(game&&t-game.last>24)game=null;
+  if(game&&t-game.last>24)lost();
   if(side){
-   if(!game||t-game.last>3.5)game={start:t,last:t,n:0,'1P':0,'2P':0,DP:0};
+   if(game&&t-game.last>3.5)lost();
+   if(!game)game={start:t,last:t,n:0,'1P':0,'2P':0,DP:0};
    game.last=t;game.n++;game[side]++;return;
   }
   if(!game||game.n<20||game.last-game.start<20||game.last-game.start>480||
@@ -202,11 +216,14 @@ function createTracker(){
   game=null;lastPanel=panel;
  }
  function finish(duration){
-  complete();game=null;
+  complete();lost();
   const found=completed;completed=[];
   return found;
  }
- return {push,finish,seen:()=>completed.length+(result?.n>=2?1:0)};
+ function unresolved(hits){
+  return incomplete.some(g=>!hits.some(h=>g.end>=((h.menuStart??h.gameStart??h.first)-2)&&g.start<=h.end));
+ }
+ return {push,finish,unresolved,seen:()=>completed.length+(result?.n>=2?1:0)};
 }
 
 const zones={left:[0,67],center:[40,120],right:[93,160]};
