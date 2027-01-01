@@ -13,9 +13,9 @@ using Microsoft.Win32;
 [assembly: AssemblyTitle("IIDX录像助手")]
 [assembly: AssemblyProduct("IIDX录像助手")]
 [assembly: AssemblyDescription("IIDX 本机录制、剪辑与投稿")]
-[assembly: AssemblyVersion("1.4.0.8")]
-[assembly: AssemblyFileVersion("1.4.0.8")]
-[assembly: AssemblyInformationalVersion("1.4.0-beta.8")]
+[assembly: AssemblyVersion("1.4.0.9")]
+[assembly: AssemblyFileVersion("1.4.0.9")]
+[assembly: AssemblyInformationalVersion("1.4.0-beta.9")]
 namespace IIDX {
  static class Bootstrap {
   const string Title="IIDX录像助手";

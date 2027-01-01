@@ -4,19 +4,25 @@ const path = require('node:path');
 
 const codes = Object.freeze({'-4':'AC','-3':'EC','-2':'C',1:'HC',2:'EXC',3:'FC'});
 
+function editionPrefix(row,fallback=34) {
+  if(row.gameVersion==='INF')return '【IIDX INFINITAS】';
+  const edition=Number.isInteger(row.gameVersion)&&row.gameVersion>=22&&row.gameVersion<=34?row.gameVersion:row.gameVersion===0?'':fallback;
+  return '【IIDX'+edition+'】';
+}
+
 function clipTitle(row) {
   if (row.manualExport===true && typeof row.manualTitle==='string' && row.manualTitle.trim()) return row.manualTitle;
-  const edition=Number.isInteger(row.gameVersion)&&row.gameVersion>=22&&row.gameVersion<=34?row.gameVersion:row.gameVersion===0?'':34;
+  const prefix=editionPrefix(row);
   if (row.dan) {
     const dan=row.dan.trim().replace(/\s+/gu,'');
     if (/^(?:SP|DP)?(?:[初二三四五六七八九十]段|[一二三四五六七][级級]|[中皆][传伝])$/u.test(dan))
-      return '【IIDX'+edition+'】'+dan.replace('級','级').replace('伝','传')+'通过';
-    return '【IIDX'+edition+'】'+row.dan.trim()+' 合格';
+      return prefix+dan.replace('級','级').replace('伝','传')+'通过';
+    return prefix+row.dan.trim()+' 合格';
   }
-  if (row.boundary) return '【IIDX'+edition+'】'+(row.title||'单曲');
+  if (row.boundary) return prefix+(row.title||'单曲');
   if (!row.title || !/^(SP[BNAHL]|DP[NAHL])$/.test(row.chart) || !Number.isInteger(row.lamp) || !codes[row.lamp])
     throw new Error('未能确认成片的曲名、谱面或灯色，已跳过');
-  return '【IIDX'+edition+'】'+row.title.trim()+' '+row.chart+' '+codes[row.lamp];
+  return prefix+row.title.trim()+' '+row.chart+' '+codes[row.lamp];
 }
 
 function safeName(title) {
@@ -101,4 +107,4 @@ function encodePlan(row,source,tmp,audio=true,encoder='h264_nvenc') {
     '-movflags','+faststart',tmp);
   return {args,duration};
 }
-module.exports={clipTitle,safeName,nextOutput,segments,encodePlan,selectEncoder};
+module.exports={editionPrefix,clipTitle,safeName,nextOutput,segments,encodePlan,selectEncoder};

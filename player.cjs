@@ -24,6 +24,10 @@ function settings(input={}){
   minGrade:p.minGrade,upgrade:p.upgrade,record:p.record};
 }
 function layout(p){return p.mode==='DP'?'DP':'SP-'+p.side}
+// The chart catalogue is shared. INFINITAS has its own clear lamps and
+// EX records. Keep the existing cabinet keys and prior local saves intact.
+const historyKey=r=>r.gameVersion==='INF'?'INF:'+r.key:r.key;
+const unranked=r=>r.gameVersion==='INF'&&(r.infPractice||r.lampKind==='NO PLAY');
 function selected(r,p){
  if(!r.key||!chart.test(r.chart)||!(r.level>=1&&r.level<=12))return '曲名或谱面未能确定';
  if(!r.chart.startsWith(p.mode))return '游戏模式不符';
@@ -31,6 +35,8 @@ function selected(r,p){
  return '';
 }
 function filter(r,p){
+ if(r.gameVersion==='INF'&&r.lampKind==='NO PLAY')return '未游玩';
+ if(r.gameVersion==='INF'&&r.infPractice)return '变速练习，未确认升灯或升分';
  if(r.conflict||r.lamp===-1)return '灯色未能确定';
  if(r.lamp===0)return r.lampKind==='FAILED'?'未通关':r.lampKind==='NO PLAY'?'未游玩':'未白';
  if(!rank(r.lamp))return '灯色未能确定';
@@ -54,7 +60,7 @@ function evaluate(r,p=defaults,history={},best={},produced=false){
  if(r.boundary)return skip('旧版片段缺少成绩，请重新分析原录像');
  const why=filter(r,p);
  if(why)return skip(why);
- const now=rank(r.lamp),old=rank(r.prev),local=rank(history[r.key]);
+ const now=rank(r.lamp),old=rank(r.prev),local=rank(history[historyKey(r)]);
  const score=scoreOf(r),prevScore=scoreOf(r,'prevScore');
  // Old aggregated "未白" only certifies that the previous lamp was below HC.
  // The NEW RECORD fallbacks require corroboration on the corresponding row.
@@ -81,14 +87,14 @@ function evaluate(r,p=defaults,history={},best={},produced=false){
 // Retain the segment which established each maximum so changing a filter or
 // retrying a failed encode doesn't block that same performance.
 function observe(r,state,p){
- if(r.dan||r.boundary||!r.sure||r.conflict||selected(r,p))return;
+ if(r.dan||r.boundary||unranked(r)||!r.sure||r.conflict||selected(r,p))return;
  const all=state.personalBest??={};
- const best=all[r.key]??={};
+ const key=historyKey(r),best=all[key]??={};
  for(const previous of [true,false]){
   const value=previous?r.prev:r.lamp;
   const source=previous?undefined:r.segment;
-  if(!(previous&&r.prevConflict)&&rank(value)>rank(state.history[r.key])){
-   state.history[r.key]=value;best.lampSource=source;
+  if(!(previous&&r.prevConflict)&&rank(value)>rank(state.history[key])){
+   state.history[key]=value;best.lampSource=source;
   }
   const score=scoreOf(r,previous?'prevScore':'score');
   if(!r.scoreConflict&&score!==null&&score>(number(best.score)??-1)){
@@ -101,10 +107,11 @@ function initialize(state){
  for(const r of state.rows){
   if(!r.out)continue;
   if(r.segment)state.processed[r.segment]=true;
-  if(r.manualExport||r.dan||r.boundary||!r.key||!chart.test(r.chart))continue;
-  state.produced[r.key]=true;
-  const best=state.personalBest[r.key]??={};
-  if(rank(r.lamp)>rank(state.history[r.key]))state.history[r.key]=r.lamp;
+  if(r.manualExport||r.dan||r.boundary||unranked(r)||!r.key||!chart.test(r.chart))continue;
+  const key=historyKey(r);
+  state.produced[key]=true;
+  const best=state.personalBest[key]??={};
+  if(rank(r.lamp)>rank(state.history[key]))state.history[key]=r.lamp;
   const score=scoreOf(r);
   if(score!==null&&score>(number(best.score)??-1))best.score=score;
  }
@@ -116,11 +123,12 @@ function decide(r,h={},p=defaults){
 }
 function judge(r,state,p){
  if(r.segment&&state.processed?.[r.segment])return {reason:'该片段已导出',changes:[]};
- return evaluate(r,p,state.history,state.personalBest?.[r.key],!!state.produced?.[r.key]);
+ const key=historyKey(r);
+ return evaluate(r,p,state.history,state.personalBest?.[key],!!state.produced?.[key]);
 }
 function complete(r,state,p){
  observe(r,state,p);
- if(!r.dan&&!r.boundary&&r.key)(state.produced??={})[r.key]=true;
+ if(!r.dan&&!r.boundary&&!unranked(r)&&r.key)(state.produced??={})[historyKey(r)]=true;
  if(r.segment)(state.processed??={})[r.segment]=true;
 }
 // Bounded reads keep identification inexpensive even for hours of footage.
@@ -148,4 +156,4 @@ function sourceId(file,st=fs.statSync(file)){
 function segmentId(source,hit,side){
  return [source,Math.round((hit.first??hit.at)*1000),hit.course||hit.pass?'dan':hit.boundary?'song':side].join(':');
 }
-module.exports={lamps,grades,defaults,settings,layout,rank,filter,evaluate,judge,observe,complete,initialize,decide,sourceId,segmentId};
+module.exports={historyKey,unranked,lamps,grades,defaults,settings,layout,rank,filter,evaluate,judge,observe,complete,initialize,decide,sourceId,segmentId};

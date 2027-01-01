@@ -3,6 +3,7 @@
 // still owns its songs, so it cannot silently fall back to individual exports.
 const course=require('./course.cjs');
 const multi=require('./generations.cjs');
+const inf=require('./inf-reader.cjs'),infCourse=require('./inf-course.cjs');
 
 function combine(scores,games,menus,courses){
  const result=[...courses];
@@ -38,16 +39,25 @@ function combine(scores,games,menus,courses){
 
 function createTracker(){
  const ordinary=multi.createTracker(),dan=course.createTracker();
+ const pc=inf.createTracker(),pcDan=infCourse.createTracker();
  function push(gray,t){
   ordinary.push(gray,t);
   dan.push(gray,t);
+  pc.push(gray,t);
+  pcDan.push(gray,t);
  }
  async function finish(file,d,scores,player,active=()=>{},log=()=>{}){
-  const games=ordinary.finish(d);
+  const scanned=ordinary.finish(d);
+  // The same lane and scoreboard detector serves both platforms. Replace
+  // the generic hit rather than queueing a second copy of the same song.
+  const replacements=new Map(pc.finish(d,scanned).map(h=>[h.first,h]));
+  const games=scanned.map(h=>replacements.get(h.first)||h);
   const {menus,courses}=dan.finish(d);
-  const verified=[];
+  const verified=pcDan.finish(d);
+  for(const c of verified)log('IIDX INFINITAS · 段位认定 · '+(c.warning||'检测到合格画面'));
   for(const c of courses){
    active();
+   if(verified.some(pc=>pc.inf&&pc.gameStart<=c.gameLast&&c.gameStart<=pc.gameLast))continue;
    if(await course.confirmMenu(file,c)){
     verified.push(c);
     log('IIDX '+c.version+' · 段位认定 · '+(c.warning||'检测到合格画面'));
@@ -56,7 +66,7 @@ function createTracker(){
   return combine(scores,games,menus,verified);
  }
  function scanning(scores){
-  if(dan.pending())return '正在核对段位进程';
+  if(dan.pending()||pcDan.pending())return '正在核对段位进程';
   return '初步发现 '+Math.max(scores,ordinary.seen())+' 次结算';
  }
  return {push,finish,scanning,unresolved:ordinary.unresolved};
@@ -67,14 +77,15 @@ async function prepare({id,f,d,date,h,player,inspect}){
  if(h.course){
   row.dan='段位认定';
   if(!h.pass){row.error=h.warning;return row}
-  Object.assign(row,await course.refine(f,d,h));
+  Object.assign(row,await (h.version==='INF'?infCourse:course).refine(f,d,h));
   if(!row.ok)row.error=row.edit.warning;
  }else if(h.multiScore){
   // Wipe and score must belong to this same play. Never supply a default
   // edition, or convert an uncertain score to a complete-song upload.
-  const result=await multi.refine(f,d,h);
+  const isInf=h.inf===true&&h.version==='INF';
+  const result=await (isInf?inf:multi).refine(f,d,h);
   const edition=result.version;
-  const matched=Number.isInteger(edition)&&edition>=22&&edition<=34&&
+  const matched=isInf?edition==='INF'&&result.edit?.edition==='INF':Number.isInteger(edition)&&edition>=22&&edition<=34&&
    (!h.family||h.family===(edition<28?1:edition<30?2:3));
   Object.assign(row,{gameVersion:matched?edition:0,edit:result.edit,start:result.start,end:result.end,sure:false});
   if(!matched||!result.ok||!Number.isInteger(result.edit?.lastFrame)){
@@ -83,6 +94,7 @@ async function prepare({id,f,d,date,h,player,inspect}){
   }
   const read=await inspect(f,d,{...h,version:edition},date,player);
   Object.assign(row,read,{id,gameVersion:edition,edit:result.edit,start:result.start,end:result.end,ok:!read.error});
+  if(isInf&&h.infPractice)row.infPractice=true;
  }else{
   row.error='未确认成绩，已按筛选设置跳过';row.sure=false;
  }

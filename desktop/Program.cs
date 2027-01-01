@@ -10,9 +10,9 @@ using Microsoft.Web.WebView2.Core;
 using Microsoft.Web.WebView2.WinForms;
 using System.Runtime.InteropServices;
 [assembly: System.Reflection.AssemblyTitle("IIDX录像助手")]
-[assembly: System.Reflection.AssemblyVersion("1.4.0.8")]
-[assembly: System.Reflection.AssemblyFileVersion("1.4.0.8")]
-[assembly: System.Reflection.AssemblyInformationalVersion("1.4.0-beta.8")]
+[assembly: System.Reflection.AssemblyVersion("1.4.0.9")]
+[assembly: System.Reflection.AssemblyFileVersion("1.4.0.9")]
+[assembly: System.Reflection.AssemblyInformationalVersion("1.4.0-beta.9")]
 
 namespace IIDX {
  using Map=Dictionary<string,object>;

@@ -142,7 +142,20 @@ function createReader({cfg,getDb,gray,values,rect,similarity,pick,isPersonal,fra
   }
   return {...data,weak,conflict};
  }
+ // INF shares the modern scoreboard, but an arcade player's calibration
+ // and arcade-only chart revisions must not change the PC score.
+ let infReader,allCharts,infCharts;
+ function getInfDb(){
+  const db=getDb();
+  if(db!==allCharts){allCharts=db;infCharts=db.filter(row=>row.platforms?.includes('INF'))}
+  return infCharts;
+ }
  async function readResult(input,player=defaultPlayer,version=34){
+  if(version==='INF'){
+   infReader??=createReader({cfg:{layout34:true},getDb:getInfDb,gray,values,rect,similarity,
+    pick:()=>[],isPersonal:()=>false,frame,active,uid,recognize,getOCR});
+   return verifyScore(await require('./inf-reader.cjs').readResult(normalize(input),player,getInfDb(),getOCR,infReader.readResult));
+  }
   if(Number.isInteger(version)&&version>=22&&version<=29){
    return verifyScore(await readLegacy(normalize(input),player.mode==='DP'?'DP':player.side,version,getDb(),getOCR));
   }
@@ -256,10 +269,15 @@ function createReader({cfg,getDb,gray,values,rect,similarity,pick,isPersonal,fra
    }
    if(frames.length<2)continue;
    const combined=mergeFrames(frames);
+   // A speed-modified INF play has blank previous-best fields. Once the
+   // current result agrees, further OCR cannot supply a missing history.
+   if(version==='INF'&&hit.infPractice&&combined.sure&&combined.dj&&
+      validNumber(combined.score)&&validNumber(combined.bp))break;
    if(combined.sure&&(combined.lamp===0||known(combined.prev)&&combined.dj&&
      validNumber(combined.score)&&validNumber(combined.prevScore)))break;
   }
   Object.assign(row,mergeFrames(frames));
+  if(version==='INF'&&frames.some(v=>v.infPractice))row.infPractice=true;
   if(!row.sure||!Number.isFinite(hit.resultLast)||hit.resultLast-at<4)return row;
   const checks=[...(hit.pageStarts||[]).slice(-3).map(t=>Math.min(t+1.35,hit.resultLast-.36)),hit.resultLast-1.1];
   if(hit.resultLast-at>13)checks.push(at+(hit.resultLast-at)*.55);

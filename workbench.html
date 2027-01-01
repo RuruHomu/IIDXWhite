@@ -320,6 +320,8 @@ details[open]>summary .arrow {transform:rotate(180deg)}
 #sourceStatus small {display:block;margin-top:4px}
 #library td:first-child {max-width:clamp(220px,30vw,530px);white-space:normal;overflow-wrap:anywhere}
 #library td:first-child small {display:block}
+#library .platform-lamps {display:flex;flex-wrap:wrap;gap:5px;max-width:206px}
+#library .platform-lamps .pill {line-height:1.25}
 #manualResult {overflow-wrap:anywhere}
 .lookup {display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:var(--pad)}
 .lookup .search-wrap {position:relative;flex:1;min-width:min(200px,100%)}
@@ -1017,7 +1019,7 @@ dialog::backdrop {background:#06030dc4;backdrop-filter:none}
      <button id="scan" class="main cta" disabled><i data-icon="cut"></i><span id="scanLabel">开始分析</span></button>
    </div>
   </div>
-  <div class="bottom-note"><i data-icon="shield"></i><span id="scanScope">离线导入始终保留原录像。22–34 代按成绩筛选，段位合格后整场出片。</span></div>
+  <div class="bottom-note"><i data-icon="shield"></i><span id="scanScope">离线导入始终保留原录像。自动识别街机 22–34 代和 INF。单曲按成绩筛选，段位合格后剪出整场。</span></div>
  </section>
  <section data-t="开练" data-icon="record" hidden>
   <header class="head">
@@ -1170,7 +1172,7 @@ dialog::backdrop {background:#06030dc4;backdrop-filter:none}
    <div class="pref-fields">
     <div class="between capture-row">
      <div class="fill"><h3>单曲剪辑 <button data-help="capture"></button></h3>
-      <small id="captureHint">22–34 代共用下方条件，首次也须升灯或刷新最高 EX SCORE。段位合格后整场剪辑（试用）。</small></div>
+      <small id="captureHint">街机 22–34 代和 INF 共用筛选条件，分别记录灯色和分数。首次剪辑也须升灯或刷新最高 EX SCORE。</small></div>
     </div>
     <div class="pref-grid modes" id="scoreModes">
      <div>
@@ -1664,8 +1666,8 @@ const tips={
  group:['加入指定合集','选「同一合集」时，所有稿件加入你指定的合集。选「按谱面等级」时，可将 12 级发到 IIDX-12，11 级发到 IIDX-11。每条按实际等级处理，与歌曲首发版本无关。','可以从助手内已登录的投稿页读取合集，或填写完整名称。没有对应规则或读不出等级时使用「其他成片」，留空则不加入。找不到指定合集或有重名时会暂停核对，不会改投其他合集。'],
  quiet:['不生成更新推送','只对实际加入合集的稿件生效。助手会逐稿检查此选项。关闭合集时会取消勾选。'],
  tags:['自定义标签','用英文逗号、中文逗号或顿号分隔。忽略空项和重复的标签，最多 10 个。留空后不会补回默认值。若投稿页要求标签，助手会停在原页等你处理。'],
- capture:['单曲剪辑与段位','22–34 代共用下方筛选条件。标题里的代数取自本次游玩的游戏，用 34 代打老歌也写【IIDX34】。无法确认代数或关键成绩时跳过。','段位认定（试用）请从刷卡前录到本局结束。34 代确认合格后，尽量保留进入挑战前 3 秒的选段画面。其他版本或未识别到选段列表时，从选定段位模式附近起剪。建议让合格画面至少停留 2 秒。','拍到 GAME OVER 时保留到本局结束，否则收在合格页。中途改选其他模式、失败或看不清合格画面时，不会导出段位。'],
- scan:['自动剪辑','22–34 代按成绩筛选。点「调整条件」可修改游戏模式、等级、灯色和评分。离线导入不会清理原录像。','开启自动上传后，各代新成片都能上传。段位请从刷卡前录到本局结束，完整保留模式选择和合格画面。','按成绩筛选时，首次出片也需要结算页的 CLEAR TYPE 或 SCORE 行能确认升灯或刷新最高 EX SCORE。同一谱面的后续剪辑由两个「再剪一条」开关控制。','分析结束后，点「打开成片目录」查看视频，也可到「成片」预览首尾或上传。'],
+ capture:['单曲剪辑与段位','街机 22–34 代和 INFINITAS（INF）自动识别。标题取自本次游玩的版本，例如【IIDX34】或【IIDX INFINITAS】。关键成绩不明确时跳过。','街机段位请从刷卡前录到本局结束。34 代尽量保留挑战前 3 秒的选段画面，其余情况从最后选定段位模式时起剪。','INF 段位请从 CLASS SELECT 开始录，完整保留段位载入、四首歌和最终合格页。尽量保留确认前 3 秒的选段列表。建议让合格画面停留至少 2 秒。','街机拍到 GAME OVER 时保留到本局结束，其余情况收在合格页。中途改选其他模式、失败或看不清合格画面时，不会导出段位。'],
+ scan:['自动剪辑','街机 22–34 代和 INF 按成绩筛选。点「调整条件」可修改游戏模式、等级、灯色和评分。离线导入不会清理原录像。','开启自动上传后，街机和 INF 的新成片均可上传。街机段位从刷卡前录起，INF 从选段列表录起，两者都要保留本次合格画面。','INF 单曲请保留选曲、进场与结算画面。变速练习不写入灯表，可从「成片 → 查看跳过记录」单独导出。','按成绩筛选时，首次出片也需要结算页的 CLEAR TYPE 或 SCORE 行能确认升灯或刷新最高 EX SCORE。同一谱面的后续剪辑由两个「再剪一条」开关控制。','分析结束后，点「打开成片目录」查看视频，也可到「成片」预览首尾或上传。'],
  files:['选择录像与排序','请选择保留了进场黑屏、打歌过程、结算和结束转场的原始录像。支持 MP4、MKV、MOV、FLV、TS、M4V、WebM。','同一场分成多段时，从早到晚排列。可在列表用箭头调整顺序，也可按顺序粘贴多个完整路径，每行一个。','日期默认取自录像文件的最后修改时间。需要回填日期时，点「按录像日期记录」为整批指定同一天。'],
  progress:['查看处理进度','进度条包括扫描、读取结算、定位首尾和导出。多段录像会按顺序处理。预计进度不明确时，进度条会流动。','点「停止处理」后，已导出的成片保留。未达到剪辑条件、画面不完整或无法可靠识别的结果将自动跳过，可展开原因。'],
  record:['整场录制','「启动 OBS」只打开程序，不会开始录制。已运行时不用重复启动。先在 OBS 中选好游戏和手元场景，确认第一音轨有游戏声音，开启 WebSocket 服务器。需要整场自动剪辑时，请关闭 OBS 的自动分割录像。','输入密码后可以测试连接。首次开练会检查 OBS 视频输出。推荐 1920 × 1080、60 FPS，可以保留当前设置。只有明确选择调整才会修改 OBS。','点「开始整场录制」，看到已录制提示再进游戏。请保持助手和 OBS 开启。','游戏退出后等待 12 秒，期间重启游戏会继续录。助手仅结束自己启动的录制，并自动分析成片。默认保留整场原录像。可在「设置 → 常规与高级」更改保留方式。'],
@@ -1677,22 +1679,22 @@ const tips={
   '点击「显示连接信息」，复制服务器密码。把密码粘贴到助手的「OBS 密码」，点击「测试连接」。不要向他人分享密码。',
   '连接成功后点击「开始整场录制」。若找不到工具菜单中的选项，请确认使用正常模式启动的 OBS Studio 28 或更高版本。'
  ]],
- exe:['游戏进程与自动结束','填写游戏实际运行的进程名，例如 spice64.exe。可在 Windows 任务管理器的「详细信息」中查找，只需文件名，不用填写路径。','助手检测到游戏启动后才开始监测退出。进程消失满 12 秒，就自动停录并剪辑。留空时，请手动点「结束并处理」。'],
- upload:['扫码登录与自动上传','点「扫码登录 B 站」，用哔哩哔哩 App 在官方页面扫码并在手机上确认。上传时提示登录，在当前窗口扫码后会自动继续。','「离线剪辑」和「开练」分别记住开关，重启后也有效。只上传新剪出的 22–34 代单曲和合格段位。清除助手登录会同时关闭两个开关。旧成片可在「成片」中点「上传所选」。',samePageHelp,'默认由你选封面并手动发布。若开关旁显示「上传并自动发布」，本批核对成功后会直接提交。可在「设置 → B 站投稿」更改。',switchHelp],
+ exe:['游戏进程与自动结束','填写游戏实际运行的进程名，例如 spice64.exe。可在 Windows 任务管理器的「详细信息」中查找，只需文件名，不用填写路径。','使用 INF 时，请填进入游戏后的实际进程名。启动器可能提前退出。离线导入无需设置。','助手检测到游戏启动后才开始监测退出。进程消失满 12 秒，就自动停录并剪辑。留空时，请手动点「结束并处理」。'],
+ upload:['扫码登录与自动上传','点「扫码登录 B 站」，用哔哩哔哩 App 在官方页面扫码并在手机上确认。上传时提示登录，在当前窗口扫码后会自动继续。','「离线剪辑」和「开练」分别记住开关，重启后也有效。只上传新剪出的街机和 INF 单曲及合格段位。清除助手登录会同时关闭两个开关。旧成片可在「成片」中点「上传所选」。',samePageHelp,'默认由你选封面并手动发布。若开关旁显示「上传并自动发布」，本批核对成功后会直接提交。可在「设置 → B 站投稿」更改。',switchHelp],
  queue:['上传队列','「只看队列」显示排队、需要检查和待选封面的成片。「继续这条」只发当前一条。「继续队列」会跳过结果不明和需要单独重传的稿件。','扫码确认后会自动继续。等待时可点「暂停等待」，上传时可选「本条后暂停」。进度到 100% 后还要等 B 站确认完成。',switchHelp,pageLimitHelp,'如果资料没填好，请保留投稿页，点该条的「补填信息」恢复预设标签并补填资料。已自行修改的稿件可点「只读复核」。两项都不会重传视频。','手动发布后，在「成片」点「已手动发布」，取消勾选还没发布的歌曲再确认。点提示中的「撤销」可立即恢复本批待办。之后也可用「撤销标记」逐条选回。两项仅更新本机记录，不会操作 B 站或原录像。','「已处理」只结束这条本地待办。确认创作中心没有重复稿件后，才使用「允许重传」并单独点上传。'],
  results:['已导出的视频','「未发布」显示还没有发布确认的成片，左侧数字与这里一致。手动标记和 B 站确认提交成功的稿件会自动移到「已发布」。平台审核进度请到创作中心查看。','「已处理」只表示结束本地待办。仅上传完成、结果待确认的稿件仍在「未发布」。「全部」可查看两个分类。','点「打开成片目录」查看 MP4 和同名的投稿信息文件。「首尾预览」可以查看进场黑屏、结算和最后一帧。','显示的谱面和灯色来自实际结算。例如 SPL 表示单人 LEGGENDARIA，HC 是白灯，EXC 是闪灯，FC 是全连。','展开底部的「查看跳过记录」，点某首歌右侧的「单独导出」。需要保留原录像。单独导出不会更新灯表、自动上传或回收原片。'],
  uploadSelected:['手动批量上传','勾选成片，点「上传所选」，核对文件列表和发布方式后确认。默认由你逐首选封面并手动发布。','「全选」会勾选当前筛选下所有页中尚未发送的成片。翻页保留勾选，切换发布分类或进出「只看队列」会清除勾选。',samePageHelp,switchHelp,pageLimitHelp,'上传结果不明时，请先核对原投稿页和创作中心。确认没有重复稿件、处理完同页所有稿件后再关闭窗口。点该条的「允许重传」，再单独点「上传」。全选不会勾选已允许重传的成片。'],
  clear:['清空列表','只隐藏当前分类各页中已结束的记录。「未发布」与「全部」也会隐藏跳过记录。不会删除源录像、成片、投稿信息、灯表或每日统计，也不会取消登录。','在列表下方点「找回记录」可以恢复已隐藏的成片。进行中的任务、未完成的上传和待选封面的稿件仍会保留。'],
  fileRecovery:['检查与找回成片','「找回记录」只恢复已隐藏的成片行，保留原投稿状态。「检查成片文件」会核对列表里的视频，标出缺失或变化的文件。','原录像还在时，可在提示旁或「首尾预览」中补剪，也能重新选择音轨。补剪只另存本地文件，不会重复上传。','默认选第一音轨。抽查没有声音的成片会暂停自动上传，保留原录像。有声音不代表一定录到了游戏，请先在 OBS 中确认。'],
  manualCatalog:['手工补录曲库','用竖线或制表符分隔。谱面可填 SPB、SPN、SPH、SPA、SPL、DPN、DPH、DPA、DPL。等级填 1 到 12，音符数取结算页的 NOTES。','曲师和平台可省略。平台支持 34、INF、34+INF。同名歌曲请补上曲师。每次最多 1000 行。','有错行时整批暂不保存。改好再试，重复内容不会产生第二份。补录仅保存在本机，不会上传给更新网站。'],
- library:['曲库与灯表','曲库用歌名、谱面和音符数匹配成绩。INF 指 INFINITAS 曲库，收录曲目不代表已适配该版本的录像。','检查更新会并行读取 Tachi、TexTage 和 IIDX.directory。有一个来源可用就能同步，只补充数据，保留已有谱面和灯表。缺歌时可在设置的常规与高级中手工补录。','灯表记录不同谱面在本机的最高灯色。助手会直接读取 CLEAR TYPE 的历史灯与本次结果，无需手动填灯。'],
- search:['筛选歌曲','用曲名、别名或曲师关键词查找，可同时筛选平台、谱面和灯色。','INF 指 INFINITAS。本版已收录曲目信息，尚未适配 INF 录像。','「INF」包含两边都有的歌。「仅 INF 收录」表示整首歌在 34 代曲库里都没有。选择「有灯记录」只看本机记过灯的谱面。','SP 用一侧键盘，DP 由一人操作两侧键盘。B、N、H、A、L 分别对应 BEGINNER、NORMAL、HYPER、ANOTHER、LEGGENDARIA。'],
+ library:['曲库与灯表','曲库用歌名、谱面和音符数匹配成绩。街机和 INFINITAS（INF）分开记录灯色和最高分。选择平台，可单独查看对应的本机灯色。','检查更新会并行读取 Tachi、TexTage 和 IIDX.directory。有一个来源可用就能同步，只补充数据，保留已有谱面和灯表。缺歌时可在设置的常规与高级中手工补录。','灯表记录不同谱面在本机的最高灯色。助手会直接读取 CLEAR TYPE 的历史灯与本次结果，无需手动填灯。'],
+ search:['筛选歌曲','用曲名、别名或曲师关键词查找，可同时筛选平台、谱面和灯色。','INF 指 INFINITAS。灯色筛选针对所选平台，选「全部平台」时任一平台符合即可。','「INF」包含两边都有的歌。「仅 INF 收录」表示整首歌在 34 代曲库里都没有。选择「有灯记录」只看本机记过灯的谱面。','SP 用一侧键盘，DP 由一人操作两侧键盘。B、N、H、A、L 分别对应 BEGINNER、NORMAL、HYPER、ANOTHER、LEGGENDARIA。'],
  daily:['每日记录','每天一行，记录检测到的结算、各种灯色、段位合格与实际成片数。灯色次数包括没有升灯的完成记录，因此与成片数可能不同。','点「打开数据目录」找到 daily.csv，即可用表格软件查看。清空成片列表不会移除这些历史记录。'],
  settings:['设置','这里管理本机账号与数据。正常录制、导入和投稿无需调整高级设置。','遇到识别异常，可在高级设置里检查画面标注，或展开运行日志定位原因。'],
  posting:['自定义投稿简介','设备和手法会写入新成片的投稿信息。上传该成片时，助手将它们与曲名、谱面和成绩一起填入简介。','两项各最多 60 字。想省略其中一项，清空它再点「保存」即可。','只对保存后新剪出的成片生效。以前的成片、待上传的稿件、已上传的草稿和发布过的视频都会保持原样。'],
  account:['本机 B 站登录','助手使用独立窗口连接 B 站官方页面，不读取平时浏览器中的账户。','更换账号前，请先保存稿件、关闭助手内的 B 站窗口，再清除助手登录。重新登录后，记得核对自己的投稿合集。'],
  data:['数据保存在哪里？','打开数据目录后，clips 存放成片和投稿信息，practice.json 保存灯表和任务，daily.csv 保存每日统计。','想备份时先退出助手，再复制整个数据目录。助手运行时请勿移动或编辑内部文件。'],
- calibrate:['画面标注有什么用？','内置识别适配 22–34 代的 16:9 完整画面，标注以 34 代为基准。正常识别时不用设置。更换皮肤、移动轨道或裁切画面后，如果频繁漏掉结算、灯色或曲名，可以试着重新标注。','加载完整录像，取清晰稳定的一帧，选择要识别的内容，在图上拖框并保存。先重标出现问题的区域即可。','新标注从下一次分析起生效，用于新版式的成绩识别。22–29 代和段位仍用内置规则。原录像和曲库不变，效果变差时可以恢复默认标注。','使用其他版本的 IIDX 时，也可以尝试自行标注画面进行适配，但不保证识别及剪辑效果。'],
+ calibrate:['画面标注有什么用？','内置识别适配街机 22–34 代和 INF 的 16:9 完整画面，标注以 34 代为基准。正常识别时不用设置。更换皮肤、移动轨道或裁切画面后，如果频繁漏掉结算、灯色或曲名，可以试着重新标注。','加载完整录像，取清晰稳定的一帧，选择要识别的内容，在图上拖框并保存。先重标出现问题的区域即可。','新标注从下一次分析起生效，用于新版式的成绩识别。INF、22–29 代和段位仍用内置规则。原录像和曲库不变，效果变差时可以恢复默认标注。','使用其他版本的 IIDX 时，也可以尝试自行标注画面进行适配，但不保证识别及剪辑效果。'],
  frame:['选择标注画面','选择或粘贴一段原始录像，点击「加载录像」。拖动时间条或输入秒数，再点「取帧」。','标注游戏画面时选固定轨道。标注结算时，请等动画结束，确保歌名、谱面和灯色清晰可见。'],
  selection:['框选与保存','先选择要标注的项目。按住鼠标左键拖出一个刚好包住目标的框，再点「保存选区」。每次可更新一个区域。','定位游戏和结算时选固定文字或图案。灯色请包含完整前缀，左侧是历史灯，右侧是本次结果。','曲名、曲师分别框住完整一行，给长歌名留足宽度。物量只框数字，避开 NOTES 字样。','移除只影响当前项目。恢复默认会重置所有自定义区域。'],
  logs:['运行日志','出现识别、导出或上传失败时，可在这里查看本次启动后的最新操作。','日志可能包含本机路径和歌名。对外分享截图前，请遮住个人信息。']
@@ -1987,7 +1989,6 @@ function renderPreferences(v){
  }
  $('refreshGroups').disabled=!!v.busy||!!v.owner;
  const current=v.activeSettings?.player||p;
- set('scanScope','离线导入始终保留原录像。段位合格后整场出片。');
  const summary='按成绩筛选 · '+criteria(current)+' · 首次也须升灯或刷新最高 EX SCORE';
  for(const id of ['offlineSummary','recordSummary'])set(id,summary);
  renderDraftNotice();
@@ -2670,7 +2671,7 @@ function renderDelivery(v){
   wait&&!canResume&&tab===CLIPS&&v.rows?.some(r=>r.mediaProblem&&['queued','blocked','login'].includes(r.phase))?
    '排队文件缺失或变化。请恢复原文件，在全部成片下方点「检查成片文件」。':
   wait&&!canResume&&!u.active&&tab===CLIPS?'需单独处理的成片，请核对后点该条的「继续这条」。':
-  armed?'自动上传 22–34 代新单曲和合格段位。'+(current?'':savingUpload?.source===tab?'正在保存… ':'本页已记住。')+
+  armed?'自动上传 22–34 代和 INF 的达标单曲及合格段位。'+(current?'':savingUpload?.source===tab?'正在保存… ':'本页已记住。')+
    (direct?(publish.cover==='local'?'本地封面':'推荐封面')+' · ':'')+groupSummary(publish):
   tab===CLIPS&&hasOpenDraft(v,'ready')?'点「查看投稿页」切换到对应稿件。请逐首选封面并手动发布，处理完同页所有稿件后再关闭窗口。':
   canResume&&tab===CLIPS?'「继续队列」会在同一投稿页逐首添加独立稿件。若达到页面上限，请先处理完当前页。':'';
@@ -2908,7 +2909,7 @@ function renderClip(r){
  }
  info.append(element('b','',r.dan?r.dan+(/^(SP|DP)/.test(r.dan)?'通过':' 合格'):r.title||r.manualTitle||filename(r.out)));
  const length=stamp(Math.round(clipDuration(r)));
- const detail=[r.gameVersion?'IIDX '+r.gameVersion:'',r.boundary?'旧版成片':r.chart,!r.dan&&r.level?r.level+' 级':'',lamps[r.lamp],r.dj,r.date,!latest.noUpload&&r.meta?.group?'合集 '+r.meta.group:'',length?'时长 '+length:''].filter(Boolean).join('  ·  ');
+ const detail=[r.gameVersion==='INF'?'IIDX INFINITAS':r.gameVersion?'IIDX '+r.gameVersion:'',r.boundary?'旧版成片':r.chart,!r.dan&&r.level?r.level+' 级':'',lamps[r.lamp],r.dj,r.date,!latest.noUpload&&r.meta?.group?'合集 '+r.meta.group:'',length?'时长 '+length:''].filter(Boolean).join('  ·  ');
  info.append(element('small','',detail));
  const pending=['uncertain','review','blocked','duplicate','login','cover','unconfirmed','prepared'].includes(r.phase);
  const tone=r.phase==='ready'?'manual':pending||(!r.phase&&r.bili?.allowResend)?'alarm':
@@ -3173,7 +3174,10 @@ function renderLibrary(){
  const text=normalize(val('search')),chart=val('chartFilter'),lamp=val('lampFilter'),platform=val('platformFilter');
  const platformMatch=r=>!platform||(platform==='manual'?r.manual:platform==='exclusive'?
   r.platforms?.includes('INF')&&!arcadeSongs.has(r.key.split('-')[0]):(r.platforms||['34']).includes(platform));
- const entries=catalog.filter((r,i)=>platformMatch(r)&&(!text||songKeys[i]?.includes(text))&&(!chart||r.chart===chart)&&(!lamp||(lamp==='lit'?filterLamps.includes(r.lamp):+lamp===r.lamp)));
+ const onlyInf=platform==='INF'||platform==='exclusive',onlyCabinet=platform==='34';
+ const matches=v=>lamp==='lit'?filterLamps.includes(v):+lamp===v;
+ const entries=catalog.filter((r,i)=>platformMatch(r)&&(!text||songKeys[i]?.includes(text))&&(!chart||r.chart===chart)&&
+  (!lamp||!onlyInf&&matches(r.lamp)||!onlyCabinet&&matches(r.infLamp)));
  const n=x=>x.toLocaleString('zh-CN');
  selectionCount=platform||chart||lamp||text?'匹配 '+n(new Set(entries.map(e=>e.key.split('-')[0])).size)+' 首 · '+n(entries.length)+' 张谱面':'';
  if(latest)renderCatalogStatus(latest);
@@ -3182,8 +3186,13 @@ function renderLibrary(){
  for(const r of entries.slice(songPage*size,(songPage+1)*size)){
   const row=element('tr'),title=element('td'),status=element('td');
   title.append(element('b','',r.title),element('small','',r.artist));
-  if(filterLamps.includes(r.lamp))status.append(element('span','pill lamp-'+r.lamp,lamps[r.lamp]));
-  else status.append(element('span','muted','—'));
+  const badges=element('div','platform-lamps');
+  const addLamp=(kind,v)=>{
+   if(filterLamps.includes(v))badges.append(element('span','pill lamp-'+v,kind+' '+lamps[v]));
+  };
+  if(!onlyInf)addLamp('街机',r.lamp);
+  if(!onlyCabinet)addLamp('INF',r.infLamp);
+  status.append(badges.childElementCount?badges:element('span','muted','—'));
   const platformText=[...(r.platforms||['34']),...(r.manual?['补录']:[])].join(' / ');
   row.append(title,element('td','',platformText||'—'),element('td','',r.chart),element('td','',r.level+' 级'),element('td','',r.notes),status);
   rows.append(row);

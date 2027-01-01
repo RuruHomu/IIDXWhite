@@ -1,7 +1,7 @@
 'use strict';
 // A filter miss is expected. Missing evidence, a partial scan, a duplicate
 // or a failed encode cannot be inferred safe merely from the number of MP4s.
-const {filter,rank}=require('./player.cjs');
+const {filter,rank,unranked}=require('./player.cjs');
 function outcome(r,player){
  if(!r||r.error||r.skip||r.conflict||!r.ok||!r.sure||r.edit?.warning)
   return r?.error||r?.edit?.warning||'有未能确认的结算或片段';
@@ -18,7 +18,12 @@ function outcome(r,player){
 }
 function record(report,row,player){
  const result=outcome(row,player);
- if(result===null)report.skipped++;
+ // A practice run is a known skip, yet its original is the only way to
+ // export it later. Do not make a mixed recording eligible for recycling.
+ if(row?.ok&&row.sure&&!row.error&&!row.conflict&&!row.out&&unranked(row)){
+  report.skipped++;
+  report.issue||='含 INF 变速练习或未计分片段，保留原录像';
+ }else if(result===null)report.skipped++;
  else if(result)report.issue||=result;
  else report.outputs.push(row);
 }

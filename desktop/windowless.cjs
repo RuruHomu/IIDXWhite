@@ -24,12 +24,27 @@ for(const id of ['obsLaunch','obsPasswordHelp','obsRemember','obsChange','obsCle
  'clipFilters','clipsPending','clipsPublished','clipsAll','toastUndo','all','skipped','skippedLabel'])
  assert.ok(html.includes('id="'+id+'"'),id);
 assert.ok(!html.includes('captureMode')&&html.includes('<title>IIDX录像助手</title>'));
-const {settings}=require(path.join(source,'player.cjs'));
+const {settings,historyKey}=require(path.join(source,'player.cjs'));
 assert.deepEqual(settings({capture:'all',side:'2P',levels:[8]}),settings({side:'2P',levels:[8]}));
 const {meta}=require(path.join(source,'bili.cjs'));
 assert.equal(meta({gameVersion:34,dan:'SP七段',pass:true},{}).title,'【IIDX34】SP七段通过');
 assert.ok(html.includes('saveUploadDefault')&&html.includes('exportSkipped'));
 const pref={join:true,groupMode:'level',groupRules:[{level:12,group:'IIDX-12'},{level:11,group:'IIDX-11'}]};
+// Check the final staged modules and platform discriminator, not the
+// checkout. A missing data file must fail here even on a blank profile.
+const inf=require(path.join(source,'inf-reader.cjs'));
+const infRank=require(path.join(source,'inf-class.cjs'));
+assert.equal(typeof require(path.join(source,'inf-result.cjs')).readResult,'function');
+assert.equal(typeof require(path.join(source,'inf-course.cjs')).refine,'function');
+const blank=Buffer.alloc(640*360);
+assert.ok(!inf.isIntro(blank)&&!infRank.selection(blank)&&!infRank.report(blank));
+const play={gameVersion:'INF',key:'demo-SPA',title:'示例曲',chart:'SPA',level:12,lamp:2,dj:'AA'};
+assert.notEqual(historyKey(play),historyKey({...play,gameVersion:34}));
+const testSong=meta(play,pref);
+assert.equal(testSong.group,'IIDX-12');assert.equal(testSong.title,'【IIDX INFINITAS】示例曲 SPA EXC');
+assert.ok(testSong.desc.includes('INFINITAS')&&!testSong.autoPublish);
+assert.equal(meta({gameVersion:'INF',dan:'SP十段',pass:true},pref).title,'【IIDX INFINITAS】SP十段通过');
+assert.ok(html.includes('infLamp')&&html.includes('INFINITAS'));
 for(let gameVersion=22;gameVersion<=34;gameVersion++){
  for(const level of [11,12,undefined]){
   const value=meta({gameVersion,boundary:true,title:'单曲 01',level},pref);
@@ -78,7 +93,7 @@ function ask(id,op,opts={}){child.stdin.write(JSON.stringify({t:'api',id,body:{o
    }else if(id===5){
     assert.ok(v.ok&&v.ffmpeg&&v.ffprobe&&v.noUpload&&v.codec==='libx264');
     assert.deepEqual(v.ocr,['jpn','eng']);
-    fs.writeFileSync(path.join(lab,'engine-verified.json'),JSON.stringify({...v,winFormsTest:false,editionRouteChecks:78,retentionSettings:true},null,2));
+    fs.writeFileSync(path.join(lab,'engine-verified.json'),JSON.stringify({...v,winFormsTest:false,editionRouteChecks:78,infSongAndCourse:true,retentionSettings:true},null,2));
     success=true;break;
    }else throw Error('Unexpected reply');
   }

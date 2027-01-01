@@ -1,6 +1,6 @@
 
 const {refine,checkOutput,frameAt,CUT_VERSION}=require('./boundaries.cjs');
-const {nextOutput,encodePlan,selectEncoder,clipTitle}=require('./export.cjs');
+const {nextOutput,encodePlan,selectEncoder,clipTitle,editionPrefix}=require('./export.cjs');
 const {inspectSound,listAudio}=require('./audio-check.cjs');
 const {snapshotClip,finalizeClip,checkRestoredClip}=require('./clip-identity.cjs');
 
@@ -267,7 +267,8 @@ const {inspect,scene,readResult,extractResult}=require('./result-reader.cjs').cr
  getOCR:async(jp=false)=>jp?(japanese??=await ocrWorker('jpn')):(ocr??=await ocrWorker())
 });
 const sessions=require('./sessions.cjs'),course=require('./course.cjs'),multi=require('./generations.cjs');
-const ANALYSIS_VERSION='22-34-results-2';
+const inf=require('./inf-reader.cjs'),infCourse=require('./inf-course.cjs');
+const ANALYSIS_VERSION='22-34-results-3|'+inf.VERSION+'|'+infCourse.VERSION;
 function active(){assert(!stop,'任务已停止，已导出的成片不受影响')}
 function setStage(stage,fraction,text){
  busy=text;
@@ -518,7 +519,9 @@ async function cut(r,update,options=freezeOptions(),repair=false,beforeCommit){
  const validated=snapshotClip(tmp);
  assert(Math.abs(await info(tmp)-duration)<.12,'导出时长异常，未写入灯表');
  const estimated=r.manualExport===true&&r.estimatedRange===true;
- const warning=r.edit?.version===multi.VERSION?await multi.checkOutput(tmp,r.edit,audio,estimated):
+ const warning=r.gameVersion==='INF'&&!r.edit?.manual?
+   r.dan?await infCourse.checkOutput(tmp,duration,r.edit):await inf.checkOutput(tmp,r.edit,audio,estimated):
+   r.edit?.version===multi.VERSION?await multi.checkOutput(tmp,r.edit,audio,estimated):
    [course.VERSION,'course-5'].includes(r.edit?.version)?await course.checkOutput(tmp,duration,r.edit):await checkOutput(tmp,r.edit,audio,estimated);
  if(warning){
    r.ok=false;r.edit.warning=warning;
@@ -542,7 +545,8 @@ async function cut(r,update,options=freezeOptions(),repair=false,beforeCommit){
 }
 
 function scoreDecision(r,player){
- return players.evaluate(r,player,state.history,state.personalBest?.[r.key],!!state.produced?.[r.key]);
+ const key=players.historyKey(r);
+ return players.evaluate(r,player,state.history,state.personalBest?.[key],!!state.produced?.[key]);
 }
 function currentScoreOffer(r){
  const candidate=r.scoreCandidate;
@@ -605,7 +609,7 @@ async function missingSkipSources(){
  return missing;
 }
 function manualTitle(r){
- const prefix='【IIDX'+(Number.isInteger(r.gameVersion)&&r.gameVersion>=22&&r.gameVersion<=34?r.gameVersion:'')+'】';
+ const prefix=editionPrefix(r,'');
  if(r.key&&r.title&&!r.title.includes('\uFFFD')&&!r.conflict){
   if(players.rank(r.lamp)&&/^(SP[BNAHL]|DP[NAHL])$/.test(r.chart))return clipTitle(r);
   return prefix+r.title.trim()+(r.chart?' '+r.chart:'')+(r.lampKind==='FAILED'?' FAILED':'');
@@ -749,7 +753,7 @@ function report(){
   if(!r.dan&&r.player&&r.chart&&(!r.chart.startsWith(r.player.mode)||r.player.mode==='SP'&&r.side!==r.player.side))continue;
   let a=days[r.date]??={结算:0,白灯:0,闪灯:0,全连:0,合格:0,成片:0,蓝灯:0,绿灯:0,紫灯:0};
   a.结算++;
-  if(r.dan&&r.pass)a.合格++;else if(players.rank(r.lamp))a[['','紫灯','绿灯','蓝灯','白灯','闪灯','全连'][players.rank(r.lamp)]]++;
+  if(r.dan&&r.pass)a.合格++;else if(!players.unranked(r)&&players.rank(r.lamp))a[['','紫灯','绿灯','蓝灯','白灯','闪灯','全连'][players.rank(r.lamp)]]++;
   if(r.out)a.成片++;
  }
  fs.writeFileSync('daily.csv','\ufeff日期,检测结算,HC,EXC,FC,段位合格,已剪视频,C,EC,AC\r\n'+Object.keys(days).sort().map(d=>[d,...Object.values(days[d])].join(',')).join('\r\n'));
@@ -1082,7 +1086,7 @@ async function act(b){
  }
  if(op==='list')return db.map(({key,title,artist,chart,level,notes,alias,platforms,manual})=>({key,title,artist,chart,level,notes,
   platforms:platforms||['34'],manual:manual||undefined,
-  alias:alias?.length?alias:undefined,lamp:state.history[key]||0}));
+  alias:alias?.length?alias:undefined,lamp:state.history[key]||0,infLamp:state.history[players.historyKey({key,gameVersion:'INF'})]||0}));
  if(op==='image')return (await frame(media(b.f),+b.t,960,b.tail===true)).toString('base64');
  if(op==='info')return info(media(b.f));
  if(op==='open'||op==='openData')return openFolder(root,op==='open'?'clips':'data',desktop);

@@ -35,6 +35,7 @@ function meta(r,preferences=r.publish){
   field('DJ LEVEL',r.dj),field('EX SCORE',r.score),field('BP',r.bp)
  ];
  const profile=r.posting||legacyPosting;
+ if(r.gameVersion==='INF')details.unshift('游戏：beatmania IIDX INFINITAS');
  let desc=details.concat([field('设备',profile.device),field('手法',profile.style),field('日期',r.date)]).filter(Boolean).join('\n');
  // Local paths and the original image never go to a page script.
  return {title,desc,tags:p.tags,category:'游戏',group,quiet:!!group&&p.quiet,

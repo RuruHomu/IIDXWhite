@@ -267,4 +267,4 @@ async function checkOutput(file,duration,edit){
   if(!end.some(({g})=>gameOver(g,edit.edition)))return '段位成片末尾缺少本局结束画面';
  }
 }
-module.exports={VERSION,createTracker,confirmed,confirmMenu,classOpening,refine,checkOutput};
+module.exports={VERSION,range,createTracker,confirmed,confirmMenu,classOpening,refine,checkOutput};
