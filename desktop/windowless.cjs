@@ -18,9 +18,17 @@ const env={...process.env};
 for(const key of Object.keys(env))if(/^(?:IIDX_|NODE_OPTIONS$|NODE_PATH$|npm_config_(?:arch|platform)$)/i.test(key))delete env[key];
 Object.assign(env,{IIDX_DESKTOP:'1',IIDX_DATA:dir,IIDX_NO_UPLOAD:'1',IIDX_HEADLESS:'1',IIDX_SELFTEST:'1',CUDA_VISIBLE_DEVICES:'-1'});
 const html=fs.readFileSync(path.join(source,'web','workbench.html'),'utf8');
-for(const id of ['obsLaunch','obsPasswordHelp','obsRemember','obsChange','obsClear','groupRules','groupByLevel','groupFallback','sakura','pickFiles','retentionMode','saveRetention','retentionLog'])
+for(const id of ['obsLaunch','obsPasswordHelp','obsRemember','obsChange','obsClear','groupRules','groupByLevel','groupFallback','sakura','pickFiles','retentionMode','saveRetention','retentionLog',
+ 'restoreClips','auditClips','repairDialog','repairTrack','repairConfirm','uploadRoute','endLabel',
+ 'markPublished','publicationDialog','publicationList','publicationAll','publicationConfirm','undoPublished',
+ 'clipFilters','clipsPending','clipsPublished','clipsAll','toastUndo','all','skipped','skippedLabel'])
  assert.ok(html.includes('id="'+id+'"'),id);
+assert.ok(!html.includes('captureMode')&&html.includes('<title>IIDX录像助手</title>'));
+const {settings}=require(path.join(source,'player.cjs'));
+assert.deepEqual(settings({capture:'all',side:'2P',levels:[8]}),settings({side:'2P',levels:[8]}));
 const {meta}=require(path.join(source,'bili.cjs'));
+assert.equal(meta({gameVersion:34,dan:'SP七段',pass:true},{}).title,'【IIDX34】SP七段通过');
+assert.ok(html.includes('saveUploadDefault')&&html.includes('exportSkipped'));
 const pref={join:true,groupMode:'level',groupRules:[{level:12,group:'IIDX-12'},{level:11,group:'IIDX-11'}]};
 for(let gameVersion=22;gameVersion<=34;gameVersion++){
  for(const level of [11,12,undefined]){
@@ -53,6 +61,7 @@ function ask(id,op,opts={}){child.stdin.write(JSON.stringify({t:'api',id,body:{o
    if(id===1){
     assert.ok(v.noUpload&&v.desktop&&v.count>=14186&&v.catalog.inf>=11000&&!v.catalog.manual&&!v.rows.length&&!v.owner);
     assert.equal(v.retention,'keep');
+    assert.deepEqual(v.uploadDefaults,{offline:false,record:false});
     assert.equal(v.rows.length,0);
    assert.equal(v.obsCredential.saved,false);
    assert.equal(v.obsCredential.temporary,false);

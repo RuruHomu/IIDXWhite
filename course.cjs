@@ -3,13 +3,14 @@
 // One menu, one final cursor choice, one course. Only collect numeric evidence,
 // not footage. Sampling uses the same clock as the ordinary result reader.
 const {identify,gameOver,classSelect34}=require('./mode-select.cjs');
-const {isGame}=require('./generations.cjs');
+const {gameSide}=require('./generations.cjs');
+const {courseName}=require('./course-rank.cjs');
 const path=require('node:path');
 const exec=require('node:util').promisify(require('node:child_process').execFile);
 const ff=path.join(__dirname,'ffmpeg.exe'),N=640*360;
 // This is part of the scan-cache key. A 1.3 / beta.3 miss must be scanned
 // again, while the recording and exported-segment identifiers stay stable.
-const VERSION='course-5';
+const VERSION='course-6';
 const verdict=g=>require('./goukaku.cjs').inspect(g);
 function choice(menu,m,t){
  if(!menu||menu.version!==m.version||t-menu.last>12){
@@ -27,6 +28,12 @@ function choice(menu,m,t){
  return menu;
 }
 function strongGames(c){return c.games.filter(r=>r.count>=24&&r.last-r.first>=16)}
+// PLAYER 01/02 on the result is not a play style. Use the actual lane
+// frames from multiple songs, never the practice settings or controller side.
+function styleOf(games){
+ const modes=games.flatMap(g=>g.double>=g.count*.7?['DP']:g.single>=g.count*.8?['SP']:[]);
+ return modes.length>=2&&new Set(modes).size===1?modes[0]:'';
+}
 function mature(c,t){
  const g=strongGames(c);
  return g.length>=2&&g.reduce((s,x)=>s+x.count/2,0)>=78&&t-g[0].first>=90&&t-g.at(-1).last<=125;
@@ -55,13 +62,14 @@ function summarize(c,stop){
  // two coarse samples. Such candidates still require a real selected card
  // in the 12 Hz re-read, including for truncated or unsuccessful courses.
  const selectedAt=pick?.first??menuEnd;
- return {menuStart,menuEnd,version,selectedAt,followedByClass:!!c.followedByClass,gameStart,gameLast,games:games.length,
+ return {menuStart,menuEnd,version,selectedAt,followedByClass:!!c.followedByClass,classLast:c.classLast,
+   gameStart,gameLast,games:games.length,playStyle:styleOf(games),
    first:first??gameLast,at:positives[Math.floor(positives.length/2)]?.t??first??gameLast,
    resultLast:last??gameLast,side:[...sides][0]||'',pass:ok,course:true,validRun:ok,
    start:Math.max(0,selectedAt-.25),end,stop,ok,exitAt,
    warning:ok?'':failed?'段位未合格':'未检测到完整的段位合格画面'};
 }
-function createTracker({menuFrame=identify,playing=isGame,result=verdict,exitFrame=gameOver,classFrame=classSelect34}={}){
+function createTracker({menuFrame=identify,playing=gameSide,result=verdict,exitFrame=gameOver,classFrame=classSelect34}={}){
  const menus=[],courses=[];
  let menu=null,course=null;
  function close(t){
@@ -86,7 +94,9 @@ function createTracker({menuFrame=identify,playing=isGame,result=verdict,exitFra
    // samples. Two CLASS SELECT headings justify revisiting the menu, never
    // a pass on their own. A payment dialog can separate the two screens.
    const recent34=menu.version===34&&t-menu.last<=35;
-   const choosing=recent34&&!course?.games.length&&classFrame(g);
+   // Keep following the class list after the initial confirmation window.
+   // A player may browse for a minute or open the options over the list.
+   const choosing=(recent34||course?.followedByClass&&t-menu.last<=360)&&!course?.games.length&&classFrame(g);
    if(choosing){
     const prev=menu.nextPage;
     menu.nextPage={last:t,count:prev&&t-prev.last<=.65?prev.count+1:1};
@@ -95,8 +105,11 @@ function createTracker({menuFrame=identify,playing=isGame,result=verdict,exitFra
    if(!course&&(next||menu.pick&&(menu.samples>=2||menu.pick.best>=.82)))
     course={menu,games:[],observations:[],last:menu.last};
    if(next&&course)course.followedByClass=true;
-   if(choosing)return;
-   if(!menu.pick&&!recent34&&t-menu.last>12)menu=null;
+   if(choosing){
+    if(course)course.classLast=t;
+    return;
+   }
+   if(!menu.pick&&!recent34&&!course?.followedByClass&&t-menu.last>12)menu=null;
   }
   if(!course)return;
   const c=course,events=c.observations,latest=events.at(-1);
@@ -115,15 +128,18 @@ function createTracker({menuFrame=identify,playing=isGame,result=verdict,exitFra
    return;
   }
   if(c.exit?.count>=2){close(t);menu=null;return}
-  if(playing(g)){
+  const lanes=playing(g);
+  if(lanes){
    // A new play after the final report cannot belong to that report.
    if(latest&&t-latest.t>2){close(t);menu=null;return}
    let game=c.games.at(-1);
    if(!game||t-game.last>4){
-    game={first:t,last:t,count:0};
+    game={first:t,last:t,count:0,single:0,double:0};
     c.games.push(game);
    }
    game.last=t;game.count++;c.last=t;
+   if(lanes==='DP')game.double++;
+   if(lanes==='1P'||lanes==='2P')game.single++;
    if(game.count>=4)menu=null;
    return;
   }
@@ -173,22 +189,51 @@ async function confirmMenu(file,c){
  // it. A later confirmed re-selection takes priority over the coarse pick.
  const windowStart=Math.max(0,c.menuEnd-1.65);
  const selected=pick.first<=windowStart+.1?Math.min(c.selectedAt,pick.first):pick.first;
- c.start=Math.max(0,selected-.12);
+ c.start=Math.max(0,selected-.12,c.menuEnd-3);
  return true;
+}
+// At 12 Hz a sample is centred on a 1/12 second interval. Keep the last
+// three seconds ending at confirmation. Snap to a visible class list if
+// an options overlay or the incoming animation covers the target time.
+function classOpening(frames,gameStart,visible=classSelect34){
+ const selection=frames.filter(r=>r.t<gameStart&&visible(r.g));
+ const last=selection.at(-1)?.t;
+ if(selection.length<2)return {selection:[],card:[]};
+ const confirmedAt=last+1/24;
+ const start=selection.find(r=>r.t>=confirmedAt-3)?.t;
+ const card=frames.filter(r=>r.t>=confirmedAt+.15&&r.t<Math.min(confirmedAt+2.5,gameStart));
+ return {start,confirmedAt,selection,card};
+}
+async function openingFor(file,c){
+ if(c.version!==34)return {selection:[],card:[]};
+ // A very brief return from options can fall between two 2 Hz samples.
+ // Search near the first song as well if the last sighting was far back.
+ if(!Number.isFinite(c.classLast)||c.gameStart-c.classLast>7){
+  const from=Math.max(c.menuEnd,c.gameStart-10.5);
+  if(c.gameStart>from){
+   const recent=classOpening(await range(file,from,c.gameStart-from),c.gameStart);
+   if(recent.start!=null&&(!Number.isFinite(c.classLast)||recent.confirmedAt>c.classLast))return recent;
+  }
+ }
+ if(!Number.isFinite(c.classLast))return {selection:[],card:[]};
+ return classOpening(await range(file,Math.max(c.menuEnd,c.classLast-4.1),7.4),c.gameStart);
 }
 async function refine(f,d,c){
  const frames=await range(f,c.resultLast-1.6,4.5);
- let last,good=0;
+ let last;
+ const report=[];
  const reject=warning=>({ok:false,pass:false,edit:{version:VERSION,warning}});
  for(const {g,t} of frames){
   const o=verdict(g);
   if(o.kind==='fail')return reject('段位未合格');
   if(o.kind!=='pass')continue;
   if(c.side&&o.side&&o.side!==c.side)return reject('段位成绩所在侧不一致');
-  good++;last=t;
+  report.push({g,t});last=t;
  }
- if(good<4||!last)return reject('段位结果无法再次确认');
- const start=c.start;
+ if(report.length<4||!last)return reject('段位结果无法再次确认');
+ const opening=await openingFor(f,c);
+ const start=opening.start??c.start;
+ const {dan,rank,playStyle}=courseName(c,opening.selection,opening.card,report);
  let end=Math.min(d,c.stop,last+1/24),exitAt;
  if(c.exitAt>last){
   const outro=await range(f,c.exitAt-1.5,3.6);
@@ -199,12 +244,15 @@ async function refine(f,d,c){
   }
  }
  if(end<=c.at||end<=c.gameLast||start>=c.gameStart)return reject('段位录像不完整');
- return {ok:true,start,end,pass:true,edit:{version:VERSION,edition:c.version,menuEnd:c.menuEnd,
+ return {ok:true,start,end,pass:true,dan,edit:{version:VERSION,edition:c.version,menuEnd:c.menuEnd,
+  classConfirmedAt:opening.confirmedAt,playStyle,rank,
   gameStart:c.gameStart,gameLast:c.gameLast,games:c.games,side:c.side,first:c.first,resultLast:last,exitAt,reportTime:last-start}};
 }
 async function checkOutput(file,duration,edit){
  const frames=await range(file,0,1.3);
- if(!frames.some(({g})=>{const m=identify(g);return m?.version===edit.edition&&m.selected}))
+ if(edit.classConfirmedAt!=null){
+  if(!frames.slice(0,5).some(({g})=>classSelect34(g)))return '段位成片片头未包含选段列表';
+ }else if(!frames.some(({g})=>{const m=identify(g);return m?.version===edit.edition&&m.selected}))
   return '段位成片片头未包含段位选择';
  const tail=await range(file,(edit.exitAt?edit.reportTime:duration)-1.6,1.65);
  let good=0;
@@ -219,4 +267,4 @@ async function checkOutput(file,duration,edit){
   if(!end.some(({g})=>gameOver(g,edit.edition)))return '段位成片末尾缺少本局结束画面';
  }
 }
-module.exports={VERSION,createTracker,confirmed,confirmMenu,refine,checkOutput};
+module.exports={VERSION,createTracker,confirmed,confirmMenu,classOpening,refine,checkOutput};

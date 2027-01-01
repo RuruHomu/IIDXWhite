@@ -33,7 +33,7 @@ test('Chart and lamp come from each result, including EXC and FC',()=>{
     const plan=encodePlan({...row,start:1,end:20,at:16},'source.mp4','temp.mp4');
     assert.ok(plan.args.includes('title='+expected));
   }
-  assert.equal(clipTitle({dan:'SP 十段'}),'【IIDX34】SP 十段 合格');
+  assert.equal(clipTitle({dan:'SP 十段'}),'【IIDX34】SP十段通过');
   assert.throws(()=>clipTitle({...base,lamp:0}));
   assert.throws(()=>clipTitle({...base,chart:'???'}));
   assert.equal(safeName('【IIDX34】Re:/try*? SPH EXC'),'【IIDX34】Re：／try＊？ SPH EXC');

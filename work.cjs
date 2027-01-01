@@ -1,6 +1,7 @@
 'use strict';
 const fs=require('node:fs'),path=require('node:path'),cp=require('node:child_process');
 const {phase}=require('./bili.cjs');
+const {createHash,randomUUID}=require('node:crypto');
 
 function loadPractice(root){
  const current=path.join(root,'practice.json'),fallback=path.join(root,'practice.previous.json');
@@ -71,12 +72,53 @@ function clearable(r,queue,pending=[]){
  const stage=phase(r);
  return !queue?.windows?.has(r.id)&&queue?.active!==r.id&&
     !pending.some(p=>p===r.id||p?.id===r.id)&&
-    (!stage||stage==='done'||stage==='submitted'||stage==='duplicate');
+    (!stage||stage==='done'||stage==='manualPublished'||stage==='submitted'||stage==='duplicate');
 }
-function clearResults(state,queue){
+// An open checklist is a snapshot. Never apply it to another upload that
+// happened to reuse the same row after a reset, or to a hidden/ambiguous id.
+function publicationStamp(r){
+ if(!r?.id||!r.out||r.cleared||r.submissionAttempted||r.bili?.allowResend||
+    r.bili?.phase!=='ready'||r.uploaded===false)return '';
+ return createHash('sha256').update(JSON.stringify([r.id,r.out,r.publishBatch,r.bili.updated,r.bili.manualMark])).digest('hex');
+}
+function setManualPublication(state,request,persist){
+ const {items,confirm,undo}=request;
+ if(confirm!==true||typeof undo!=='boolean'||!Array.isArray(items)||!items.length||items.length>state.rows.length)
+  throw Error('请先勾选并确认要更新的成片');
+ const known=new Map();
+ for(const row of state.rows)known.set(row.id,known.has(row.id)?null:row);
+ const targets=items.map(item=>{
+  const id=item?.id,row=known.get(id);
+  const stamp=publicationStamp(row);
+  if(typeof id!=='string'||!id.trim()||!stamp||stamp!==item.stamp||phase(row)!==(undo?'manualPublished':'ready'))
+   throw Error('所选稿件已变化或记录重复。请重新打开清单，此次未更改任何标记。');
+  known.delete(id);
+  return [row,row.bili];
+ });
+ const mark=undo?null:{batch:randomUUID(),at:Date.now()};
+ try{
+  for(const [row,bili] of targets){
+   row.bili={...bili};
+   if(undo)delete row.bili.manualMark;
+   else row.bili.manualMark=mark;
+  }
+  // One local atomic save. No dispatch, queue transition or cleanup hook.
+  persist();
+ }catch(e){
+  for(const [row,bili] of targets)row.bili=bili;
+  throw e;
+ }
+ // The temporary Undo button must only affect this exact batch, even if the
+ // list changes before the next refresh. Reuse the normal stamp validation.
+ return {count:targets.length,undo,...(undo?{}:{undoItems:targets.map(([r])=>({id:r.id,stamp:publicationStamp(r)}))})};
+}
+function clearResults(state,queue,scope='all'){
+ if(!['pending','published','all'].includes(scope))throw Error('请重新选择要清空的成片范围');
  let cleared=0,kept=0;
  for(const row of state.rows){
   if(row.cleared)continue;
+   const published=!!row.out&&['manualPublished','submitted'].includes(phase(row));
+   if(scope!=='all'&&published!==(scope==='published'))continue;
   if(!clearable(row,queue,state.pending)){kept++;continue}
   row.cleared=true;cleared++;
  }
@@ -126,4 +168,4 @@ class Batch{
   if(status==='done')this.percent=100;
  }
 }
-module.exports={Batch,clearResults,clearable,openFolder,loadPractice};
+module.exports={Batch,clearResults,clearable,openFolder,loadPractice,publicationStamp,setManualPublication};

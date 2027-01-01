@@ -42,7 +42,7 @@ namespace IIDX {
   public RuntimeInstaller(string folder,Icon icon){
    localFile=Path.Combine(folder,Standalone);
    offline=File.Exists(localFile)||File.Exists(Path.Combine(folder,"WebView2.offline"));
-   Text="IIDX 白灯录像助手";Icon=icon;
+   Text="IIDX录像助手";Icon=icon;
    StartPosition=FormStartPosition.CenterScreen;FormBorderStyle=FormBorderStyle.FixedDialog;
    MaximizeBox=MinimizeBox=false;
    AutoScaleMode=AutoScaleMode.Dpi;AutoScaleDimensions=new SizeF(96,96);

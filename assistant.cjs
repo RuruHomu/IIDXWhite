@@ -1,6 +1,8 @@
 
 const {refine,checkOutput,frameAt,CUT_VERSION}=require('./boundaries.cjs');
-const {nextOutput,encodePlan,selectEncoder}=require('./export.cjs');
+const {nextOutput,encodePlan,selectEncoder,clipTitle}=require('./export.cjs');
+const {inspectSound,listAudio}=require('./audio-check.cjs');
+const {snapshotClip,finalizeClip,checkRestoredClip}=require('./clip-identity.cjs');
 
 const charts=['SPB','SPN','SPH','SPA','SPL','DPN','DPH','DPA','DPL'];
 const catalog=require('./catalog.cjs');
@@ -71,7 +73,7 @@ const noUpload=!!testMode||process.env.IIDX_NO_UPLOAD==='1';
 const obsPort=obsTest?44656:4455;
 const obsCredential=new ObsCredential(root);
 fs.mkdirSync(path.join(root,'clips'),{recursive:true});process.chdir(root);
-const {loadPractice,openFolder,clearResults,clearable,Batch}=require('./work.cjs');
+const {loadPractice,openFolder,clearResults,clearable,Batch,publicationStamp,setManualPublication}=require('./work.cjs');
 const read=(f,d)=>{
  if(!fs.existsSync(f))return d;
  const data=fs.readFileSync(f,'utf8').replace(/^\uFEFF/,'').trim();
@@ -88,10 +90,19 @@ catch(e){state.player=players.settings();playerWarning='玩家筛选设置损坏
 state.posting??=postingFields(state.rows.some(r=>r.out)?legacyPosting:{});
 try{state.publish=publishFields(state.publish)}
 catch{state.publish=publishFields();playerWarning+='投稿设置异常，已关闭自动投稿。请检查投稿设置。'}
+// Only explicit booleans count. A legacy batch, login or queued clip cannot
+// grant permission to send future exports. Local-only sessions leave it intact.
+function uploadDefaults(saved){
+ return {offline:saved?.offline===true,record:saved?.record===true};
+}
+// The last good backup may predate an explicit opt-out. Never restore a
+// permission to send or publish from a possibly older choice.
+state.uploadDefaults=uploadDefaults(recovered||playerWarning?null:state.uploadDefaults);
+if(recovered)state.publish.autoPublish=false;
 const defaultAreas=()=>read(path.join(__dirname,'areas.json'),{});
 const cfgPath=desktop||testMode?'areas.json':'areas.user.json';
 const cfg=read(cfgPath,defaultAreas()),persist=()=>save('practice.json',state);
-let progress=null,notice=recovered?{type:'info',message:'已从备份恢复练习记录。原文件已保留。'}:null;
+let progress=null,notice=recovered?{type:'info',message:'已从备份恢复练习记录，原文件已保留。自动上传和自动投稿已关闭，请核对后重新开启。'}:null;
 if(recovered)persist();
 if(playerWarning)notice={type:'error',message:playerWarning};
 function saveSection(name,value){
@@ -266,16 +277,17 @@ async function scan(f,date,waitedForGame=0,options=freezeOptions()){
  f=media(f);
  const {player}=options,d=await info(f),st=fs.statSync(f);
  const source=players.sourceId(f,st),layout=players.layout(player);
- const key=hash([source,layout,player.capture||'auto',JSON.stringify(cfg),CUT_VERSION,ANALYSIS_VERSION,multi.VERSION,course.VERSION].join('|'));
+ // Keep the key for scored results. Never import a legacy unfiltered scan.
+ const key=hash([source,layout,'auto',JSON.stringify(cfg),CUT_VERSION,ANALYSIS_VERSION,multi.VERSION,course.VERSION].join('|'));
  // Custom score markers are independent from the built-in multi-edition
  // and CLASS detectors. Missing markers must not block a whole recording.
- const readScores=player.capture!=='all'&&!!cfg.result&&!!cfg.game;
- if(!readScores&&player.capture!=='all')log('34 代成绩标注不全，可在高级设置中恢复默认标注。完整单曲和段位仍会分析。');
+ const readScores=!!cfg.result&&!!cfg.game;
+ if(!readScores)log('34 代成绩标注不全，可在高级设置中恢复默认标注。无法核实成绩的单曲会跳过，段位仍会分析。');
  active();
  let hits=[];
  const report={total:0,skipped:0,outputs:[],issue:''};
  const cached=state.done[key];
- if(Array.isArray(cached?.hits)&&cached.version===ANALYSIS_VERSION){
+ if(Array.isArray(cached?.hits)&&cached.version===ANALYSIS_VERSION&&!cached.hits.some(h=>h?.boundary)){
   hits=cached.hits;report.issue=cached.issue||'';log('复用该录像的结算时间，逐项检查是否已有成片');
   progress?.scan(d,d,hits.length);
  }else{
@@ -342,10 +354,24 @@ async function scan(f,date,waitedForGame=0,options=freezeOptions()){
   // A recognizer update may move the first visible frame. Retain the original
   // best-score provenance on re-filter or retry within the same source.
   const segment=previous?.segment||detected;
+  // A cleared result is still a real export, but the file may be missing.
+  // Never automatically send, overwrite, or count an old clip as a new one.
+  let scoreRetry=false;
   if(prior||state.processed[segment]){
    report.issue||='含以前已处理的片段，未重新核对全部成片';
-   progress?.detail('这段录像已导出',prior||{at:h.at});
-   setStage('recognize',1,'已处理 '+position);continue;
+   if(prior){
+    if(prior.source===source&&prior.f!==f&&!fs.existsSync(prior.f||''))prior.f=f;
+    await auditClip(prior);
+    if(prior.cleared&&progress)progress.hiddenClips=(progress.hiddenClips||0)+1;
+    if(prior.mediaProblem&&progress)progress.mediaIssues=(progress.mediaIssues||0)+1;
+    scoreRetry=prior.boundary&&!h.boundary&&!h.course&&!h.pass&&prior.source===source&&
+     !phase(prior)&&!prior.bili?.allowResend&&!prior.submissionAttempted;
+   }
+   if(!scoreRetry){
+    progress?.detail(previousExport(prior),prior||{at:h.at});
+    setStage('recognize',1,'已处理 '+position);continue;
+   }
+   delete prior.scoreCandidate;
   }
   let row;
   try{
@@ -375,6 +401,19 @@ async function scan(f,date,waitedForGame=0,options=freezeOptions()){
     }
    }
    if(i===0&&!h.course)checkWaitingScreen(row,waitedForGame);
+    if(scoreRetry){
+     // Offer a local promotion only. Reading the chart never rewrites a
+     // full-song clip or touches the lamp log without an explicit choice.
+     row.decision=scoreDecision(row,player);
+     const eligible=!!row.key&&row.gameVersion===prior.gameVersion&&!row.error&&!row.conflict&&
+      row.sure&&row.ok&&!row.edit?.warning&&!row.decision.reason;
+     if(eligible){
+      prior.scoreCandidate=row;
+      if(progress)progress.scoreOffers=(progress.scoreOffers||0)+1;
+     }
+     const msg=eligible?'已识别出成绩，可在「成片」按成绩补剪。':('保留旧版成片 · '+(row.error||row.decision.reason||'成绩未能核实'));
+     progress?.detail(msg,prior);log(msg);persist();setStage('recognize',1,'已处理 '+position);continue;
+    }
    row.decision=players.judge(row,state,player);
    const label=status(row);
    if(!row.error&&row.gameVersion)players.observe(row,state,player);
@@ -385,7 +424,13 @@ async function scan(f,date,waitedForGame=0,options=freezeOptions()){
    if(label==='保留'&&testMode!=='check'&&!(testMode&&process.env.IIDX_DRY_RUN)){
     setStage('encode',.32,'导出 '+(row.title||row.dan));
     await cut(row,ratio=>progress?.encoding(ratio),options);
-    if(row.out){if(progress)progress.exported++}
+    if(row.out){
+     if(progress)progress.exported++;
+     if(row.audioWarning){
+      report.issue||=row.audioWarning;
+      if(progress)progress.audioHeld=(progress.audioHeld||0)+1;
+     }
+    }
     else progress?.detail(reason(row)||'成片检查未通过',row,true);
    }else if(label!=='保留')progress?.detail(label,row);
    scanReport.record(report,row,player);
@@ -393,7 +438,7 @@ async function scan(f,date,waitedForGame=0,options=freezeOptions()){
    active();
    const short='本条处理失败 · '+e.message.slice(-175);
    report.issue||=short;
-   if(row&&!row.out){
+   if(row&&!row.out&&!scoreRetry){
     row.error=short;
     if(!state.rows.includes(row)){
      state.rows=state.rows.filter(r=>!(same(r)&&!r.out&&!r.confirmed));
@@ -452,9 +497,10 @@ async function getEncoder(){
  }
  return encoder;
 }
-async function cut(r,update,options=freezeOptions()){
- assert(!r.segment||!state.processed[r.segment],'该片段已导出');
- assert(!r.out&&status(r)==='保留','暂不满足剪辑条件');
+async function cut(r,update,options=freezeOptions(),repair=false,beforeCommit){
+ assert(!r.boundary||repair,'旧版片段缺少成绩，请重新分析原录像');
+ assert(repair||!r.segment||!state.processed[r.segment],'该片段已导出');
+ assert(!r.out&&(repair&&r.manualExport===true||status(r)==='保留'),'暂不满足剪辑条件');
  assert(r.start>=0&&r.end>r.start&&r.end<=r.d+.1&&r.start<=r.at&&r.end>=r.at,'起止时间需包含结算帧');
  r.posting={...options.posting};
  const m=meta(r,options.publish),{base,file:out,copyIndex}=nextOutput('clips',m.title),source=media(r.f);
@@ -463,22 +509,30 @@ async function cut(r,update,options=freezeOptions()){
  if(copyIndex)m.title+=' ('+copyIndex+')';
  log('导出 '+m.title);
  const tmp=path.join(path.dirname(out),'.iidx-'+uid()+'.part.mp4');
- const audio=!!(await run(probe,['-v','error','-select_streams','a:0','-show_entries','stream=index','-of','csv=p=0',source])).toString().trim();
+ const audio=!!(await run(probe,['-v','error','-select_streams','a:'+(r.audioIndex??0),'-show_entries','stream=index','-of','csv=p=0',source])).toString().trim();
+ assert(audio||!r.audioIndex,'指定音轨不可用，请重新检查原录像');
  const {args,duration}=encodePlan(r,source,tmp,audio,await getEncoder());
  try{
   await encode(args,duration,update);
   active();
+ const validated=snapshotClip(tmp);
  assert(Math.abs(await info(tmp)-duration)<.12,'导出时长异常，未写入灯表');
- const warning=r.edit?.version===multi.VERSION?await multi.checkOutput(tmp,r.edit,audio):
-   r.edit?.version===course.VERSION?await course.checkOutput(tmp,duration,r.edit):await checkOutput(tmp,r.edit,audio);
+ const estimated=r.manualExport===true&&r.estimatedRange===true;
+ const warning=r.edit?.version===multi.VERSION?await multi.checkOutput(tmp,r.edit,audio,estimated):
+   [course.VERSION,'course-5'].includes(r.edit?.version)?await course.checkOutput(tmp,duration,r.edit):await checkOutput(tmp,r.edit,audio,estimated);
  if(warning){
    r.ok=false;r.edit.warning=warning;
-   log(m.title+' · '+r.edit.warning+'。未更新灯表。');persist();return;
+   log(m.title+' · '+r.edit.warning+'。未更新灯表。');if(!repair)persist();return;
  }
  active();
+ r.audioWarning=await inspectSound({file:tmp,duration,hasAudio:audio,ff,run});
+ if(r.audioWarning)log(m.title+' · '+r.audioWarning+'。仅保留在本机。');
+ active();
  assert(!fs.existsSync(out)&&!fs.existsSync(base+'.json'),'同名成片已存在，已保留原成片');
- fs.renameSync(tmp,out);save(base+'.json',m);r.out=out;r.mediaBytes=fs.statSync(out).size;
+ const identity=await finalizeClip(tmp,out,validated,active,beforeCommit);
+ save(base+'.json',m);Object.assign(r,{out,...identity});
  if(copyIndex)r.copyIndex=copyIndex;
+ if(repair)return;
  players.complete(r,state,r.player||options.player);
  persist();
  }finally{
@@ -487,6 +541,182 @@ async function cut(r,update,options=freezeOptions()){
  }
 }
 
+function scoreDecision(r,player){
+ return players.evaluate(r,player,state.history,state.personalBest?.[r.key],!!state.produced?.[r.key]);
+}
+function currentScoreOffer(r){
+ const candidate=r.scoreCandidate;
+ if(!candidate?.title||!r.boundary||phase(r)||r.bili?.allowResend||r.submissionAttempted||
+    candidate.source!==r.source||candidate.segment!==r.segment||candidate.gameVersion!==r.gameVersion||
+    scoreDecision(candidate,state.player).reason)return null;
+ return candidate;
+}
+function previousExport(r){
+ if(!r)return '已处理过这段录像，但没有对应的成片记录';
+ if(r.cleared)return '成片记录已隐藏，在「成片」点「找回记录」可恢复列表';
+ if(r.mediaProblem)return r.mediaProblem+'。可从「成片」补剪，不会自动重传';
+ if(r.audioWarning)return r.audioWarning+'。可从「成片」检查音轨';
+ return '这段录像已导出';
+}
+async function auditClip(r){
+ try{await checkRestoredClip(root,r,active);delete r.mediaProblem}
+ catch(e){active();r.mediaProblem=e.message.slice(0,130)}
+}
+function canRebuild(r){
+ return !!(r.out&&r.source&&r.f&&(r.ok||r.manualExport)&&!r.cleared&&clearable(r,uploads,state.pending)&&
+  !r.submissionAttempted&&(!phase(r)||phase(r)==='done'||phase(r)==='duplicate'));
+}
+function repairSource(r){
+ const file=media(r.f);
+ assert(r.source&&players.sourceId(file)===r.source,'原录像与当时记录不符，请重新导入原始录像');
+ return file;
+}
+// The skip list refers to exactly one saved run. Never accept a path, cut
+// range, score, upload setting or replacement song from the button request.
+let exporting=null;
+// Only the three locating failures below have a well-defined alternate
+// interval. A failed verification or an incomplete run isn't an estimate.
+const estimatedEdges=new Set(['未找到完整进场黑屏','未找到参考转场末帧','未能确认结算结束转场']);
+function estimatedRange(r){
+ const edit=r?.edit;
+ return !!edit?.warning&&typeof edit.warning==='string'&&edit.warning.split('，').every(k=>estimatedEdges.has(k))&&
+  Number.isFinite(edit.gameStart)&&edit.gameStart>=r.start&&edit.gameStart<r.at;
+}
+function exportProblem(r,unique){
+ if(!r||r.cleared||!unique.has(r.id))return '请重新选择一条有效记录';
+ if(r.out||r.uploaded||phase(r)||r.submissionAttempted||r.bili?.allowResend||state.processed[r.segment])return '该片段已处理';
+ if(r.dan||r.course||r.pass)return '未确认完整段位，无法按单曲导出';
+ if(!r.f||!r.source||!r.segment)return '原片信息不全，请重新分析录像';
+ if(![r.d,r.start,r.end,r.at].every(Number.isFinite)||r.start<0||r.start>=r.at||r.at>r.end||
+    r.end>r.d+.1||(!r.ok&&!Number.isFinite(r.edit?.gameStart)))return '未找到可用的起止画面，请重新分析录像';
+ if(r.edit?.warning&&!estimatedRange(r))return '片段未通过校验，请重新分析录像';
+ return '';
+}
+async function missingSkipSources(){
+ // Query each distinct file once when the list is expanded. Do not open a
+ // drive on every polling tick. Export still verifies the original identity.
+ const files=new Set(state.rows.filter(r=>!r.out&&!r.cleared&&r.source&&r.f).map(r=>r.f));
+ const missing=[];
+ for(const file of files){
+  try{
+   if(!/^[a-z]:[\\/]/i.test(file)||!(await fs.promises.stat(file)).isFile())missing.push(file);
+  }catch{missing.push(file)}
+ }
+ return missing;
+}
+function manualTitle(r){
+ const prefix='【IIDX'+(Number.isInteger(r.gameVersion)&&r.gameVersion>=22&&r.gameVersion<=34?r.gameVersion:'')+'】';
+ if(r.key&&r.title&&!r.title.includes('\uFFFD')&&!r.conflict){
+  if(players.rank(r.lamp)&&/^(SP[BNAHL]|DP[NAHL])$/.test(r.chart))return clipTitle(r);
+  return prefix+r.title.trim()+(r.chart?' '+r.chart:'')+(r.lampKind==='FAILED'?' FAILED':'');
+ }
+ const t=Math.floor(r.at),clock=[Math.floor(t/3600),Math.floor(t/60)%60,t%60].map(x=>String(x).padStart(2,'0')).join('-');
+ return prefix+['单曲实录',r.date,clock].filter(Boolean).join(' ');
+}
+async function exportSkipped(r){
+ exporting={id:r.id,percent:0};
+ try{
+  const file=repairSource(r),stamp=fs.statSync(file,{bigint:true});
+  const validate=()=>{
+   active();
+   const now=fs.statSync(file,{bigint:true});
+   assert(['dev','ino','size','mtimeNs','ctimeNs'].every(k=>now[k]===stamp[k])&&repairSource(r)===file,
+    '原录像在导出时发生变化，已停止本次导出');
+   assert(state.rows.includes(r)&&!exportProblem(r,distinctRows()),'记录已变化，请重新选择');
+  };
+  assert(Math.abs(await info(file)-r.d)<.15,'录像时长已变化，请重新分析原片');
+  const options=freezeOptions();
+  options.publish.autoPublish=false;
+  const next={...r,manualExport:true,manualTitle:manualTitle(r),skippedReason:reason(r),estimatedRange:estimatedRange(r),
+   edit:r.edit?structuredClone(r.edit):undefined};
+  for(const key of ['error','skip','copyIndex','mediaProblem','audioWarning','scoreCandidate'])delete next[key];
+  const original=state.rows.indexOf(r);
+  await cut(next,ratio=>{
+   exporting.percent=Math.floor(100*ratio);busy='单独导出 '+exporting.percent+'%';
+  },options,true,validate);
+  assert(next.out,next.edit?.warning||'未通过成片校验，已保留跳过记录');
+  // Keep this row's actual judgement. Only the specific time range is consumed,
+  // never the chart's first qualifying play or an entry in the upload queue.
+  state.rows.splice(original,1);state.rows.push(next);
+  const wasProcessed=state.processed[r.segment];
+  state.processed[r.segment]=true;
+  try{persist()}catch(e){
+   state.rows.pop();state.rows.splice(original,0,r);
+   if(wasProcessed===undefined)delete state.processed[r.segment];else state.processed[r.segment]=wasProcessed;
+   throw Error('视频已保存到成片目录，但列表保存失败。请先查看 '+path.basename(next.out));
+  }
+  notice={type:'info',message:'已单独导出 '+path.basename(next.out)+'。'+(next.audioWarning?next.audioWarning+'。':'')+'仅保存在本机。'};
+  log(notice.message);
+ }finally{exporting=null}
+}
+async function repairOptions(r){
+ assert(canRebuild(r),'这条记录正在投稿、没有原片信息或已锁定，不能补剪');
+ const file=repairSource(r);
+ const tracks=await listAudio({file,probe,run});
+ const offer=currentScoreOffer(r);
+ return {tracks,score:offer?meta(offer).title:''};
+}
+async function rebuildClip(r,b){
+ const takeScore=b.score===true;
+ const candidate=takeScore?r.scoreCandidate:r;
+ const options=freezeOptions();
+ assert(candidate&&canRebuild(r)&&(!takeScore||!phase(r)&&!r.bili?.allowResend&&r.boundary&&candidate.source===r.source&&
+   candidate.segment===r.segment&&candidate.gameVersion===r.gameVersion),'这条记录已变化，请重新选择要补剪的成片');
+ if(takeScore){
+  const decision=scoreDecision(candidate,options.player);
+  assert(!decision.reason,'当前条件不满足 · '+decision.reason);
+ }
+ const {tracks}=await repairOptions(r);
+ const track=b.audioIndex;
+ assert(Number.isInteger(track)&&(tracks.length?tracks.some(t=>t.index===track):track===0),'请重新选择原片音轨');
+ const next={...candidate,id:r.id,segment:r.segment,f:r.f,source:r.source,audioIndex:track,
+  edit:candidate.edit?{...candidate.edit}:undefined,decision:{reason:'',changes:candidate.decision?.changes||[]}};
+ for(const name of ['out','mediaBytes','mediaIdentity','mediaDigest','mediaProblem','audioWarning','copyIndex'])delete next[name];
+ if(takeScore)next.player=options.player;
+ else options.posting=r.posting||options.posting;
+ const sourceStamp=fs.statSync(r.f,{bigint:true});
+ active();
+ await cut(next,ratio=>{busy='本地补剪 '+Math.floor(100*ratio)+'%'},options,true);
+ active();
+ assert(next.out,'补剪未通过校验，已保留原记录');
+ const after=fs.statSync(r.f,{bigint:true});
+ assert(['dev','ino','size','mtimeNs','ctimeNs'].every(k=>sourceStamp[k]===after[k])&&repairSource(r)===r.f,
+  '补剪中原片发生变化，保留原记录，请检查成片目录');
+ const at=state.rows.indexOf(r);
+ assert(at>=0&&canRebuild(r),'记录已变化，未替换原记录');
+ const backup=takeScore?structuredClone({history:state.history,personalBest:state.personalBest,produced:state.produced,processed:state.processed}):null;
+ state.rows[at]=next;
+ try{
+  if(takeScore)players.complete(next,state,next.player);
+  persist();
+ }catch(e){
+  state.rows[at]=r;if(backup)Object.assign(state,backup);
+  throw e;
+ }
+ notice={type:'info',message:'已另存 '+path.basename(next.out)+'。'+(next.audioWarning?next.audioWarning+'。':'')+'未上传，未回收原片。'};
+ log(notice.message);
+}
+async function inspectClips(restore){
+ const rows=state.rows.filter(r=>r.out&&(restore?!!r.cleared:!r.cleared));
+ let missing=0;
+ const changed=[];
+ try{
+  for(const [i,r] of rows.entries()){
+   active();
+   if(i%15===0){
+    busy=(restore?'正在找回':'正在检查')+'成片 '+(i+1)+' / '+rows.length;
+    await new Promise(resolve=>setImmediate(resolve));
+   }
+   await auditClip(r);
+   if(r.mediaProblem)missing++;
+   if(restore){changed.push(r);delete r.cleared}
+  }
+  active();persist();
+ }catch(e){for(const r of changed)r.cleared=true;throw e}
+ notice={type:'info',message:(restore?'已找回 ':'已检查 ')+rows.length+' 条成片记录'+
+  (missing?'，其中 '+missing+' 条文件缺失或变化，请在对应行核对。':'，文件均可用。')+'未上传任何文件。'};
+ log(notice.message);
+}
 function bind(row,data){
  assert(!row.out,'已剪辑的条目不能修改');
  let song=db.find(x=>x.key===data.key);
@@ -620,6 +850,7 @@ function batchDelivery(){
  for(const r of batchUploads){
   const p=phase(r);
   if(p==='ready')result.ready++;
+  else if(p==='manualPublished')result.manualPublished=(result.manualPublished||0)+1;
   else if(['review','uncertain','unconfirmed','cover','prepared'].includes(p))result.check++;
   else if(p==='submitted')result.submitted++;
   else if(p==='duplicate')result.duplicate++;
@@ -635,7 +866,8 @@ function finishBatch(error){
  const outcome=stop?'cancelled':error||onlyFailures?'error':'done';
  const sent=batchDelivery();
  const msg=(stop?'已停止':outcome==='error'?'处理失败':p.failed?'部分完成':sent?'剪辑完成':'处理完成')+' · 导出 '+p.exported+' 条 · 跳过 '+p.skipped+' 条'+(p.failed?' · 失败 '+p.failed+' 条':'')+
-  (sent?(sent.submitted?' · 已提交 '+sent.submitted+' 条':'')+' · 待手动发布 '+sent.ready+' 条 · 待检查 '+sent.check+' 条 · 待上传 '+sent.waiting+' 条'+(sent.duplicate?' · 疑似重复 '+sent.duplicate+' 条':''):'');
+  (sent?(sent.submitted?' · 已提交 '+sent.submitted+' 条':'')+' · 待手动发布 '+sent.ready+' 条 · 待检查 '+sent.check+' 条 · 待上传 '+sent.waiting+' 条'+(sent.duplicate?' · 疑似重复 '+sent.duplicate+' 条':''):'')+
+  (p.audioHeld?' · '+p.audioHeld+' 条声音待检查，已保留在本机':'');
  p.end(outcome,msg+(error&&!stop?' · '+error.message:''));
  if(p.failed&&!stop)notice={type:'error',message:error?.message||p.lastError||msg};
  else if(!p.steps&&!p.exported&&!p.skipped&&!stop&&p.details.length)notice={type:'info',message:p.details[0].reason};
@@ -665,9 +897,8 @@ async function processFiles(files,date,upload,waiting=0,ticket,warning){
   }
  }
  active();
- // A verified MP4 is eligible in either capture mode. Do not re-filter
- // complete songs by edition or by the track's original release year.
- const fresh=newExports(state.rows,before).filter(row=>verified.has(row));
+ // Old unscored exports remain available in the list for manual use only.
+ const fresh=newExports(state.rows,before).filter(row=>verified.has(row)&&!row.boundary&&!row.audioWarning);
  if(progress.upload&&fresh.length){
   progress.move('upload','正在准备新成片的投稿信息',1);
   batchUploads=fresh;
@@ -682,6 +913,12 @@ async function finish(upload){
  try{
   const waitedForGame=recorder.waitedForGame,session=recorder.session;
   f=await recorder.stop();
+  if(session?.split){
+   progress.upload=false;
+   const message='OBS 已分段，已保留原录像。请按顺序选择全部分段离线剪辑。本场未自动上传或回收。';
+   lastRecording={file:f,split:true,error:message};
+   progress.detail(message,null,true);log(message);return;
+  }
   lastRecording={file:f};
   log('整场源文件 '+f);busy='等待 OBS 写入录像';
   progress.message=busy;
@@ -744,8 +981,8 @@ function distinctRows(){
  return unique;
 }
 function uploadPreferences(row){
- if(!phase(row)&&!row.bili?.allowResend)return state.publish;
- return row.publishBatch&&row.publish?row.publish:{};
+ const saved=!phase(row)&&!row.bili?.allowResend?state.publish:row.publishBatch&&row.publish?row.publish:{};
+ return row.audioWarning?{...saved,autoPublish:false}:saved;
 }
 // A manual action can resume an earlier batch with different saved settings.
 // Confirm the exact rows that may publish, even if the current toggle is off.
@@ -760,7 +997,7 @@ function selectableUploads(unique=distinctRows()){
  const candidates=new Map();
  if(noUpload)return candidates;
  for(const r of state.rows){
-  if(!unique.has(r.id)||typeof r.out!=='string'||!r.out||
+  if(!unique.has(r.id)||typeof r.out!=='string'||!r.out||r.mediaProblem||r.audioWarning&&!phase(r)||
      r.cleared||r.uploaded||r.submissionAttempted||r.bili?.allowResend||uploads.active===r.id||!['','queued','blocked','login'].includes(phase(r)))continue;
   candidates.set(r.id,r);
  }
@@ -770,18 +1007,24 @@ function view(){
  const unique=distinctRows(),selectable=selectableUploads(unique),checks=uploads?.needsCheck||[];
  const rows=state.rows.filter(r=>!r.cleared).reverse().map(r=>{
   const label=status(r);
-  return {...r,title:r.key||r.dan||r.out||r.boundary?r.title:'',status:label,reason:reason(r),
+  return {...r,scoreCandidate:undefined,scoreOffer:currentScoreOffer(r)?.title||'',canRebuild:canRebuild(r)&&unique.has(r.id),
+   exportProblem:r.out?undefined:exportProblem(r,unique),estimatedRange:r.out?r.estimatedRange:estimatedRange(r),
+   publicationStamp:!noUpload&&unique.has(r.id)?publicationStamp(r):'',
+   note:phase(r)==='manualPublished'?'':r.note,
+   title:r.key||r.dan||r.out||r.boundary?r.title:'',status:label,reason:reason(r),
    clearable:clearable(r,uploads,state.pending),phase:phase(r),canSelectUpload:selectable.has(r.id),
    canContinueSingle:selectable.has(r.id)&&uploads.canContinueSingle(r,checks),
    uploadIdConflict:!unique.has(r.id),pageOpen:!!uploads?.windows.has(r.id),meta:r.out?meta(r,uploadPreferences(r)):null};
  });
  const current=progress&&batchUploads.length?{...progress,delivery:batchDelivery()}:progress;
- return {busy,version,desktop:!!desktop,progress:current,notice,delivery:uploads?.view,uploadOnExit:recorder.active&&uploadOnExit,
+ return {busy,version,desktop:!!desktop,progress:current,exporting,notice,delivery:uploads?.view,uploadOnExit:recorder.active&&!recorder.session?.split&&uploadOnExit,
   owner:recorder.active,recording:recorder.view(),lastRecording,noUpload,obsPort,obsCredential:obsCredential.view(),
   obsPrompt:obsQuestion?{id:obsQuestion.id,...obsQuestion.prompt}:null,logs,areas:Object.keys(cfg),count:db.length,
   catalog:{...catalogInfo,revision:catalogRevision,result:catalogResult,locked:catalogLocked},
   retention:state.retention,retentionLatest:retention.latest,retentionHistory:retention.history,
-  player:state.player,publish:state.publish,activeSettings:recorder.active?sessionOptions:progress?.status==='running'?batchOptions:null,
+  player:state.player,publish:state.publish,uploadDefaults:uploadDefaults(noUpload?null:state.uploadDefaults),
+  activeSettings:recorder.active?sessionOptions:progress?.status==='running'?batchOptions:null,
+  hiddenClips:state.rows.filter(r=>r.cleared&&r.out).length,
   posting:{...state.posting},known:Object.keys(state.history).length,rows};
 }
 async function act(b){
@@ -793,11 +1036,25 @@ async function act(b){
  if(['upload','resumeOne','retry','handled','verify','refill','focus'].includes(op))
   assert(row&&distinctRows().has(id),'未找到唯一的成片记录，已停止本次操作。请核对数据目录里的记录。');
  if(op==='view'){await obsCredential.ready();return view()}
+ if(op==='missingSkipSources')return missingSkipSources();
  if(op==='changelog')return releaseLog;
+ if(op==='saveUploadDefault'){
+  assert(!noUpload,'仅本地模式不能修改自动上传');
+  assert(!busy&&!recorder.active&&!uploads?.active,'请等本次任务结束后再调整自动上传');
+  assert(['offline','record'].includes(b.entry)&&typeof b.enabled==='boolean','请选择有效的自动上传开关');
+  assert(!b.enabled||b.autoPublish===state.publish.autoPublish,'投稿方式已变化，请核对后重新开启自动上传');
+  return saveSection('uploadDefaults',{...state.uploadDefaults,[b.entry]:b.enabled});
+ }
  if(op==='savePublish'){
   assert(!noUpload,'仅本地模式下不能保存投稿设置');
   assert(b.publish&&typeof b.publish==='object','请检查投稿设置');
-  return saveSection('publish',publishFields(b.publish,{checkFolder:true}));
+  const next=publishFields(b.publish,{checkFolder:true});
+  if(!state.publish.autoPublish&&next.autoPublish){
+   for(const key of ['offline','record']){
+    assert(!state.uploadDefaults[key]||b.confirmUploads?.[key]===true,'已开启自动上传，请重新确认自动发布的范围');
+   }
+  }
+  return saveSection('publish',next);
  }
  if(op==='groups'){
   assert(!noUpload&&!busy&&!recorder.active,'请在空闲时读取助手投稿页中的合集');
@@ -845,10 +1102,35 @@ async function act(b){
   return uploads.focus(row);
  }
  assert(!busy,'任务执行中，请稍后再试');
+ if(op==='setManualPublication'){
+  assert(!noUpload,'仅本地模式未启用投稿管理');
+  assert(!recorder.active&&!uploads?.active,'请等待本次录制或投稿完成');
+  return setManualPublication(state,b,persist);
+ }
+ if(op==='auditClips'||op==='restoreClips'){
+  assert(!recorder.active&&!uploads?.active,'请等待本次录制或投稿完成');
+  if(op==='restoreClips')assert(b.confirm===true,'请先确认找回隐藏记录');
+  return job('核对本地成片',()=>inspectClips(op==='restoreClips'));
+ }
+ if(op==='exportSkipped'){
+  assert(!recorder.active&&!uploads?.active,'请等待本次录制或投稿完成');
+  assert(b.confirm===true,'请选择要单独导出的记录');
+  const problem=exportProblem(row,distinctRows());
+  assert(!problem,problem);
+  assert(!estimatedRange(row)||b.confirmEstimated===true,'请先确认估算的起止时间');
+  assert(!state.rows.some(p=>p.out&&p.segment===row.segment),'该片段已导出，请在成片列表查看');
+  return job('单独导出 0%',()=>exportSkipped(row));
+ }
+ if(op==='repairOptions'||op==='rebuildClip'){
+  assert(!recorder.active&&!uploads?.active&&row&&distinctRows().has(id)&&canRebuild(row),'请在空闲时选择一条可补剪的成片');
+  if(op==='repairOptions')return repairOptions(row);
+  assert(b.confirm===true,'请确认从原录像另存成片');
+  return job('本地补剪',()=>rebuildClip(row,b));
+ }
  if(op==='clearResults'){
   assert(b.confirm===true,'请先确认清空列表');
   assert(!recorder.active&&!uploads?.active,'任务进行中，请结束后再清空');
-  const result=clearResults(state,uploads);persist();
+  const result=clearResults(state,uploads,b.scope);persist();
   logs=[];progress=null;batchUploads=[];lastRecording=null;notice=null;
   return result;
  }
@@ -894,6 +1176,10 @@ async function act(b){
   try{persist()}catch(e){state.posting=old;throw e}
   return {...state.posting};
  }
+ if((op==='scan'||op==='begin')&&b.upload===true&&b.autoPublish!==undefined){
+  assert(state.uploadDefaults[op==='scan'?'offline':'record']&&state.publish.autoPublish===b.autoPublish,
+   '自动上传或投稿方式已变化，请重新核对后开始');
+ }
  if(op==='begin')return job('连接 OBS',()=>begin(b));
  if(op==='update')return job('同步曲库',update);
  if(op==='importCharts'){
@@ -912,12 +1198,16 @@ async function act(b){
  if(op==='login')return job('打开 B 站扫码登录',()=>uploads.login());
  if(op==='forget'){
   assert(desktop&&b.confirm===true,'请确认清除登录');
+  saveSection('uploadDefaults',uploadDefaults());
   return job('清除助手登录',()=>uploads.clear());
  }
  if(op==='upload'){
   assert(!row?.cleared&&row?.out&&!phase(row),'请选择一条未上传的成片');
+  assert(!row.mediaProblem,'请先核对本地文件或从原片补剪');
+  assert(!row.audioWarning||b.acknowledgeSound===true,'请先确认这条成片的声音');
   verifyManualUpload([row],b);
   const {publish}=freezeOptions();
+  if(row.audioWarning)publish.autoPublish=false;
   return job('准备上传',()=>dispatchClips([row],{publish,waitForLogin:b.waitForLogin===true,skipUncertain:true}));
  }
  if(op==='uploadSelected'){
@@ -934,6 +1224,7 @@ async function act(b){
    dispatchClips(rows,{publish,selected:true,waitForLogin:true,skipUncertain:true}));
  }
  if(op==='resumeOne'){
+  assert(!row?.mediaProblem,'请先检查成片文件，已暂停继续上传');
   assert(row?.out&&!row.cleared&&uploads.waiting.includes(row),'请选择一条尚未发送的排队成片');
   verifyManualUpload([row],b);
   return job('继续这条成片',()=>dispatchClips([row],{resume:true,single:true,skipUncertain:true}));
@@ -966,7 +1257,7 @@ async function act(b){
   const options=freezeOptions();
   if(status(row)==='保留')job('导出视频',async()=>{
    await cut(row,undefined,options);
-   if(row.out&&!noUpload&&!stop&&b.upload===true)await dispatchClips([row],{publish:options.publish,automatic:true,skipUncertain:true});
+   if(row.out&&!row.audioWarning&&!noUpload&&!stop&&b.upload===true)await dispatchClips([row],{publish:options.publish,automatic:true,skipUncertain:true});
   });
   else log('已处理 · '+status(row));
   return;

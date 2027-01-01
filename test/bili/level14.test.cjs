@@ -184,29 +184,32 @@ test('1.4 关闭合集时，隐藏面板的重复等级不能阻止关闭或覆�
  context.latest.publish=publishFields({});
  assert.equal(publishFields(context.publishInput()).groupRules.length,0);
 });
-test('1.4 旧代同一局不重复入稿，等级不确定或读取失败仍保留完整片，段位不借用等级',async()=>{
+test('1.4 跨代同一局不重复，成绩缺失直接跳过，段位不借用等级',async()=>{
  const attempts=[];
  const context={
-  multi:{refine:async(f,d,h)=>({ok:h.complete,version:h.version,edit:{version:'multi-1'},start:h.start,end:h.end})},
-  course:{refine:async()=>({ok:true,pass:true})},
-  levels:{readLevel:async(f,h,v)=>{
-   attempts.push(v);
-   if(v===27)throw Error('测试用读数异常');
-   return v===28?undefined:h.level;
-  }}
+  multi:{refine:async(f,d,h)=>({ok:h.complete,version:h.version,edit:{version:'multi-1',lastFrame:6100},start:h.start,end:h.end})},
+  course:{refine:async()=>({ok:true,pass:true})}
  };
  const script=functionTextFrom(readCode('sessions.cjs'));
  vm.runInNewContext(['combine','prepare'].map(script).join('\n'),context,{timeout:1000});
  const prepare=(version,extra={},capture='all')=>{
   const game={level:12,first:100,at:102,start:10,end:110,gameStart:15,version,complete:true,...extra};
   const score={first:100,at:102,gameStart:15,level:11};
-  const hits=context.combine([score],[game],[],[],capture==='all');
+  const hits=context.combine(version===34?[]:[score],[game],[],[],capture==='all');
   assert.equal(hits.length,1);
-  return context.prepare({id:'test',f:'test',date:'2026-01-01',d:130,h:hits[0],player:{capture}});
+  assert.ok(hits[0].multiScore&&!hits[0].boundary);
+  return context.prepare({id:'test',f:'test',date:'2026-01-01',d:130,h:hits[0],player:{capture},
+   inspect:async(f,d,h)=>{
+    attempts.push(h.version);
+    if(h.version===27||h.version===28)return {error:'成绩读取失败',sure:false};
+    return song('scored',h.level,{side:'1P',prev:0,sure:true});
+   }});
  };
- for(const [version,expected] of [[22,'IIDX-12'],[27,'其它'],[28,'其它'],[32,'IIDX-12'],[34,'IIDX-12']]){
+ for(const [version,expected] of [[22,'IIDX-12'],[27,null],[28,null],[32,'IIDX-12'],[34,'IIDX-12']]){
   const row=await prepare(version,{},'all');
-  assert.ok(row.ok&&row.boundary);
+  assert.ok(!row.boundary);
+  if(!expected){assert.ok(!row.ok&&row.error);continue}
+  assert.ok(row.ok);
   assert.equal(meta(row,routing({group:'其它'})).group,expected);
  }
  assert.equal((await prepare(25,{complete:false})).ok,false);
@@ -219,7 +222,7 @@ test('1.4 手动确认页逐条显示实际去向，和后端发布授权范围�
  const p=routing({autoPublish:true,group:'其它'});
  const context={assert,phase,latest:{publish:p},state:{publish:p},basePublish:publishFields({}),filename:path.basename};
  const script=functionTextFrom(readCode('workbench.html'));
- const helpers=['uploadPrefs','publishingText','uploadPlan'].map(script);
+ const helpers=['uploadPrefs','groupSummary','publishingText','uploadPlan'].map(script);
  vm.runInNewContext([...helpers,functionText('uploadPreferences'),functionText('verifyManualUpload')].join('\n'),context,{timeout:1000});
  const pending={phase:'queued',bili:{phase:'queued'},publishBatch:'old',publish:{join:true,group:'原合集'}};
  const rows=[song('A',11),full('B',25,12),{...full('C',25,11),...pending},full('D',25,'011'),
@@ -253,11 +256,12 @@ test('1.4 手动续传只允许确认过的行自动发布，当前设置不改�
 async function runBatch(t,{recording=false,enabled=true,noUpload=false,capture='auto'}={}){
  const h=rig(t),{dir,state}=h;
  const old=h.add(full('already',22,11));
- const standard=capture==='all'?full('all-34',34):song('old-song',11,{version:8,prev:0,side:'1P'});
- const rows=[full('22-A',22,12),full('22-B',22,11),standard,
+ const standard=song('old-song',11,{version:8,gameVersion:34,prev:0,side:'1P'});
+ const sameTitle={title:'同名曲',gameVersion:22,prev:0,side:'1P'};
+ const rows=[song('22-A',12,sameTitle),song('22-B',11,sameTitle),standard,
   {id:'class',dan:'SP 八段',gameVersion:28,pass:true}];
  const skipped=[{id:'failure',dan:'SP 八段',pass:false},{...full('incomplete',23,12),ok:false}];
- if(capture==='auto')skipped.push(song('unchanged',12,{prev:1,prevScore:1234,side:'1P'}));
+ skipped.push(song('unchanged',12,{prev:1,prevScore:1234,side:'1P'}),full('legacy',22,11));
  const settings={publish:routing(),player:players.settings({capture}),posting:{}};
  Object.assign(state,{history:{},player:settings.player});
  let counter=0;
@@ -284,7 +288,8 @@ async function runBatch(t,{recording=false,enabled=true,noUpload=false,capture='
   },
   // Never resolve a file relative to the app or a personal clips directory.
   assert,meta,fs,path,nextOutput:(_folder,title)=>nextOutput(dir,title),media:String,uid:()=>String(++counter),
-  run:()=>'',probe:null,getEncoder:()=>null,
+   ...require('../../clip-identity.cjs'),inspectSound:async()=>'',ff:null,
+   run:()=>'',probe:null,getEncoder:()=>null,
   encodePlan:(_row,_source,tmp)=>({args:tmp,duration:120}),
   encode:file=>{assert.equal(path.dirname(file),dir);fs.writeFileSync(file,'mock')},
   info:()=>120,checkOutput:()=>null,multi:{VERSION:'multi-1',checkOutput:()=>null},course:{VERSION:'course'},
@@ -300,7 +305,7 @@ async function runBatch(t,{recording=false,enabled=true,noUpload=false,capture='
  assert.equal(phase(old),'');
  assert.equal(context.progress.processed,1);
  assert.ok(skipped.every(row=>!row.out&&row.decision.reason&&!phase(row)));
- assert.deepEqual(Object.keys(state.history),capture==='all'?[]:[standard.key]);
+ assert.deepEqual(Object.keys(state.history),rows.filter(r=>!r.dan).map(r=>r.key));
  for(const row of rows){
   const json=JSON.parse(fs.readFileSync(row.out.slice(0,-4)+'.json','utf8'));
   assert.equal(json.title,meta(row).title);
@@ -311,7 +316,7 @@ async function runBatch(t,{recording=false,enabled=true,noUpload=false,capture='
 for(const recording of [false,true])for(const capture of ['auto','all'])
 test('1.4 '+(recording?'游戏退出':'离线导入')+' '+capture+' 只传本批新片，旧代、同名多源、34 代、段位同页独立入稿',async t=>{
  const {rows,cards,calls}=await runBatch(t,{recording,capture});
- const standard=capture==='all'?['all-34','',false]:['old-song','IIDX-11',true];
+ const standard=['old-song','IIDX-11',true];
  assert.deepEqual(sent(cards),[['22-A','IIDX-12',true],['22-B','IIDX-11',true],standard,['class','',false]]);
  assert.equal(calls.filter(c=>c.cmd==='open').length,1);
  assert.ok(rows.every(r=>phase(r)==='ready'));

@@ -2,10 +2,10 @@
 
 ## 助手源码
 
-IIDX 白灯录像助手的自有代码由 RuruHomu 以 [GNU GPL 第 3 版](LICENSE)（`GPL-3.0-only`）提供。此声明适用于 1.4.0-beta.4。第三方组件、曲库和游戏相关内容保留各自的适用条款。
+IIDX录像助手的自有代码由 RuruHomu 以 [GNU GPL 第 3 版](LICENSE)（`GPL-3.0-only`）提供。此声明适用于 1.4.0-beta.4 至 1.4.0-beta.8。第三方组件、曲库和游戏相关内容保留各自的适用条款。
 
-- [1.4.0-beta.4 完整源码](https://github.com/RuruHomu/IIDXWhite/archive/refs/tags/v1.4.0-beta.4.zip)包含 [Windows 构建脚本](desktop/Build.ps1)、[分发脚本](desktop/Release.ps1)、[运行文件清单生成脚本](desktop/stage.cjs)和[依赖版本锁定文件](package-lock.json)。构建步骤见 [README](README.md#开发与测试)。
-- [发布页](https://github.com/RuruHomu/IIDXWhite/releases/tag/v1.4.0-beta.4)提供程序和完整许可文本。普通版与离线版使用同一个 EXE。离线包的 `licenses/` 目录提供分发组件的声明和 `sources.txt` 来源清单。
+- [1.4.0-beta.8 完整源码](https://github.com/RuruHomu/IIDXWhite/archive/refs/tags/v1.4.0-beta.8.zip)包含 [Windows 构建脚本](desktop/Build.ps1)、[分发脚本](desktop/Release.ps1)、[运行文件清单生成脚本](desktop/stage.cjs)和[依赖版本锁定文件](package-lock.json)。构建步骤见 [README](README.md#开发与测试)。
+- [发布页](https://github.com/RuruHomu/IIDXWhite/releases/tag/v1.4.0-beta.8)提供程序和完整许可文本。普通版与离线版使用同一个 EXE。离线包的 `licenses/` 目录提供分发组件的声明和 `sources.txt` 来源清单。
 
 ## 运行组件和源码
 

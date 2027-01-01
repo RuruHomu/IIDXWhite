@@ -8,9 +8,28 @@ namespace IIDX {
    try{
     var w=ui.CoreWebView2;
     int retries=300;
-    while(--retries>0&&await w.ExecuteScriptAsync("!!(window.chrome.webview&&latest?.desktop&&latest.noUpload&&latest.count>=14186&&latest.catalog?.inf>=11000&&latest.catalog?.manual===0&&document.getElementById('manualCharts')&&document.getElementById('captureMode')?.value==='auto'&&document.querySelectorAll('#nav button').length===6&&document.getElementById('publishing').hidden&&document.getElementById('pickFiles').hidden===false)")!="true")
+    while(--retries>0&&await w.ExecuteScriptAsync(@"!!(window.chrome.webview && latest?.desktop && latest.noUpload &&
+      latest.count>=14186 && latest.catalog?.inf>=11000 && latest.catalog?.manual===0 &&
+      document.getElementById('manualCharts') && document.querySelectorAll('#nav button').length===6 &&
+      document.getElementById('publishing').hidden && document.getElementById('pickFiles').hidden===false)")!="true")
      await Task.Delay(100);
     if(retries==0)throw new Exception("工作台未能完成离线自检");
+    if(await w.ExecuteScriptAsync(@"!!(latest.uploadDefaults?.record===false && latest.uploadDefaults?.offline===false &&
+      document.getElementById('skipped') && document.querySelector('#all summary') && typeof renderClip==='function')")!="true")
+     throw new Exception("上传默认值或单独导出入口校验失败");
+    if(await w.ExecuteScriptAsync(@"!!(latest.player && !('capture' in latest.player) &&
+      !document.getElementById('captureMode') && document.getElementById('scoreModes') &&
+      document.getElementById('scoreThreshold') && document.getElementById('markPublished') &&
+      document.getElementById('undoPublished') && document.getElementById('publicationDialog')?.open===false)")!="true")
+     throw new Exception("单曲筛选或手动发布清单校验失败");
+    if(await w.ExecuteScriptAsync(@"!!(document.title==='IIDX录像助手' &&
+      document.querySelector('.brand-name')?.textContent==='IIDX录像助手' &&
+      document.querySelector('aside').scrollWidth<=document.querySelector('aside').clientWidth+1)")!="true")
+     throw new Exception("工作台名称或侧栏宽度校验失败");
+    if(await w.ExecuteScriptAsync(@"!!(document.getElementById('clipsPending')?.getAttribute('aria-pressed')==='true' &&
+      document.getElementById('clipsPublished') && document.getElementById('clipsAll') &&
+      document.getElementById('toastUndo')?.hidden)")!="true")
+     throw new Exception("成片发布状态筛选或撤销入口校验失败");
     if(await w.ExecuteScriptAsync(@"!!(document.getElementById('obsPasswordHelp') &&
       document.getElementById('obsRemember')?.checked === false &&
       document.getElementById('obsChange') && document.getElementById('obsClear') &&

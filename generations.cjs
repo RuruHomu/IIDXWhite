@@ -330,16 +330,19 @@ async function decode(file,seek,output,maxBuffer=8*1024*1024){
  return (await exec(ff,['-nostdin','-v','error',...seek,'-i',file,...output,'pipe:1'],
   {encoding:'buffer',windowsHide:true,maxBuffer})).stdout;
 }
-async function checkOutput(file,edit,audio=true){
+async function checkOutput(file,edit,audio=true,estimated=false){
  if(!edit||edit.manual||edit.version!==VERSION)return;
  const vf=['-an','-vf','scale=160:90:flags=area,format=gray','-f','rawvideo'];
  const front=await decode(file,[],['-frames:v','1',...vf]);
- if(front.length<14400||!dark(front,edit.headMask))return '多代成片首帧未保留黑屏';
+ // User-confirmed estimates still have to decode at both ends. Validate
+ // every detected anchor, even if the opposite edge was estimated.
+ if(front.length<14400)return '多代成片首帧无法解码';
+ if((!estimated||edit.blackStart!=null)&&!dark(front,edit.headMask))return '多代成片首帧未保留黑屏';
  const tail=await decode(file,['-sseof','-0.35'],vf);
  if(tail.length<14400)return '多代成片尾帧无法解码';
  const sample=grid(tail.subarray(-14400));
  const ok=wipes.some(w=>w.version===edit.edition&&affinity(sample,w.q,edit.tailMask)>.68);
- if(!ok)return '多代成片末帧不在同一代的结算转场';
+ if((!estimated||edit.lastFrame!=null)&&!ok)return '多代成片末帧不在同一代的结算转场';
  if(audio&&edit.blackEnd>edit.startFrame){
   const samples=(edit.blackEnd-edit.startFrame)*800;
   const data=await decode(file,[],['-map','0:a:0','-vn','-ar','48000','-ac','2','-t',String(samples/48000),'-f','s16le']);

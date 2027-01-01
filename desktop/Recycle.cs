@@ -87,6 +87,20 @@ namespace IIDX {
    Need(GetFileInformationByHandleEx(file,0,out basic,(uint)Marshal.SizeOf(typeof(BasicInfo))),"无法核对原录像修改时间");
    return info.Key+":"+basic.Changed;
   }
+  // Inspect the already-open upload handle. File times are 100 ns ticks
+  // from 1601. Match the exact bigint fields emitted by clip-identity.cjs.
+  internal static string UploadIdentity(SafeFileHandle file,string path){
+   FileInfo info;
+   BasicInfo basic;
+   Need(GetFileInformationByHandle(file,out info)&&info.Links==1&&info.Bytes>0&&
+    (info.IndexHigh!=0||info.IndexLow!=0)&&(info.Flags&(FileAttributes.Directory|FileAttributes.ReparsePoint))==0&&
+    String.Equals(path,FinalName(file),Same),"无法核对成片路径或文件身份");
+   Need(GetFileInformationByHandleEx(file,0,out basic,(uint)Marshal.SizeOf(typeof(BasicInfo))),"无法核对成片修改时间");
+   const long epoch=116444736000000000L;
+   ulong index=((ulong)info.IndexHigh<<32)|info.IndexLow;
+   return String.Format(System.Globalization.CultureInfo.InvariantCulture,"{0}:{1}:{2}:{3}:{4}:{5}",
+    info.Volume,index,(basic.Created-epoch)*100m,(basic.Changed-epoch)*100m,(basic.Written-epoch)*100m,info.Bytes);
+  }
   // Lock every ancestor against renames and refuse junctions, mount points,
   // cloud placeholders, alternate data streams and non-canonical paths.
   sealed class Folders : IDisposable {

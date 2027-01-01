@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>IIDX 白灯录像助手</title>
+<title>IIDX录像助手</title>
 <style>
 :root {
  color-scheme:dark;
@@ -80,14 +80,14 @@ select {width:auto;max-width:100%}
 aside {
  display:flex;flex-direction:column;gap:28px;
  background:var(--side);border-right:1px solid #232639;position:fixed;
- inset:0 auto 0 0;width:var(--column);padding:29px 14px 18px;overflow:auto
+ inset:0 auto 0 0;width:var(--column);padding:29px 14px 18px;overflow-x:hidden;overflow-y:auto
 }
 .brand {display:flex;align-items:center;gap:11px;margin:0 4px}
 .brand-mark {position:relative;width:clamp(40px,4vw,50px);aspect-ratio:1;flex:none;border-radius:15px;display:grid;place-items:center;color:var(--mint);background:linear-gradient(135deg,#2b2549,#1b3852);overflow:hidden}
 .brand-mark .ico {width:30px;height:30px}
 .brand-mark img {width:100%;height:100%;object-fit:contain;position:absolute;inset:0}
 .brand-name {display:block;white-space:nowrap;line-height:1.45;letter-spacing:.02em;font-size:clamp(16px,1.36vw,18px)}
-.brand-id {display:block;color:var(--mint);font:800 italic 13px/1.3 "Segoe UI",sans-serif;letter-spacing:1px}
+.brand-id {font:800 italic 1em/1.3 "Segoe UI",sans-serif;letter-spacing:.035em;margin-right:.3em;color:var(--gold)}
 #nav {display:flex;flex:1;flex-direction:column;gap:5px}
 #nav button {position:relative;justify-content:flex-start;gap:13px;border:0;font-size:15px;color:var(--soft);background:transparent;min-height:46px;padding-inline:16px;border-radius:11px}
 #nav button:hover {background:#222638;color:white}
@@ -159,10 +159,23 @@ main>section {width:100%;max-width:1050px;margin-inline:auto}
 #login:hover:not(:disabled) {border-color:#94526e;background:#44283e}
 #login.ready {background:none;border-color:var(--line);color:#c1c9df}
 #auth {font-size:13px}
-#deliveryHint {display:block;margin-top:7px}
+#deliveryHint {display:block;margin-top:7px;overflow-wrap:anywhere;text-wrap:balance}
+#uploadRoute {font-size:12px;font-weight:600;color:var(--mint);white-space:nowrap}
+#uploadRoute.warn {color:var(--warn)}
+#autoBox,.panel .auth-row {flex-wrap:wrap}
+#draftNotice {margin-bottom:14px;gap:6px 14px;font-size:13px;color:var(--warn);overflow-wrap:anywhere}
+#draftNotice .link {min-height:26px;padding:0}
+#draftDialog[open] {display:flex;flex-direction:column;max-height:92vh}
+#draftSummary {overflow:auto;overflow-wrap:anywhere}
+#draftDialog footer {flex-wrap:wrap;gap:8px}
+#draftDialog button {padding-inline:12px}
 #localOnly {display:flex;align-items:center;gap:8px;color:var(--muted);padding:0 0 18px;font-size:13px}
 .queue-bar {border-top:1px solid var(--line);padding:13px 0}
 .queue-bar small {font-size:13px}
+#queueCount {min-width:min(100%,124px);overflow-wrap:anywhere}
+#markPublished {color:#a8f6e8;background:#20343d;border-color:#396969}
+#markPublished:hover:not(:disabled) {background:#244a4e;border-color:#7de5d1}
+#markPublished .ico {width:16px;height:16px}
 .bottom-note {display:flex;gap:7px;align-items:flex-start;margin:18px 4px 0;color:var(--muted);font-size:13px}
 .bottom-note .ico {width:16px;height:16px;margin-top:2px}
 #loginPrompt {max-width:50ch}
@@ -222,8 +235,34 @@ main>section {width:100%;max-width:1050px;margin-inline:auto}
 #toast {position:fixed;bottom:20px;right:21px;z-index:4;max-width:min(440px,92vw);box-shadow:0 7px 30px #06071166;display:flex;gap:10px;align-items:center;border:1px solid #3e6366;border-radius:12px;padding:10px 12px 10px 16px;background:#1a3339;color:#baf9ee;font-size:14px;overflow-wrap:anywhere}
 #toast .ico {color:var(--mint)}
 #toastText {flex:1;min-width:0}
+#toastUndo {min-height:30px;padding:3px 6px;font-size:14px;font-weight:700;flex:none}
 .summary-head {display:flex;align-items:center;flex-wrap:wrap;gap:10px}
 .summary-head .fill {min-width:130px}
+#clipsHeading {width:fit-content;max-width:100%}
+#clipSummary {row-gap:12px}
+#clipSummary .clip-heading {flex:1 1 320px;min-width:0;max-width:100%}
+#clipFilters {display:flex;align-items:stretch;gap:4px;padding:4px;background:#100d20;border:1px solid #493756;border-radius:11px;max-width:100%}
+#clipFilters button {flex:1 0 auto;gap:7px;padding:6px 12px;min-height:34px;border-radius:7px;color:var(--soft);background:none;border:1px solid transparent;font-size:14px}
+#clipFilters button:hover {background:#30223f;color:var(--text)}
+#clipFilters button[aria-pressed=true] {background:linear-gradient(110deg,#61306d,#422858);border-color:#995e9b;color:white;font-weight:700}
+#clipFilters span {font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums}
+#clipFilters [aria-pressed=true] span {color:#ffd4ef}
+#clipFilters button:focus-visible {outline-offset:0}
+#clipSummary #selectionScope {font-size:12px;margin:5px 0 0 4px}
+#results .caught-up {padding:30px 10px 36px;text-align:center;border-top:1px solid var(--line)}
+#results .caught-up .ico {display:block;width:36px;height:36px;padding:8px;margin:0 auto 10px;color:var(--mint);border-radius:50%;background:#163b3c}
+#results .caught-up b {display:block;font-size:17px}
+#results .caught-up p {margin-top:6px;font-size:13px}
+#results .caught-up button {margin-top:10px}
+@media(max-width:500px){
+ #clipFilters {gap:2px;padding:3px}
+ #clipFilters button {padding:5px 7px;font-size:13px;gap:4px}
+}
+@media(max-width:380px){
+ #clipFilters button {flex:1 1 0;flex-direction:column;gap:0;padding:4px 8px;line-height:1.35}
+ #clipFilters,#clipsHeading {width:100%}
+}
+#clipsHeading:focus-visible,#catalogHeading:focus-visible {outline-offset:2px;border-radius:3px}
 #selectionScope {display:block;margin-top:2px}
 #selectionTools,.clear-tools {max-width:100%;gap:6px}
 #selectAllLabel {display:flex;align-items:center;gap:7px;min-height:33px;padding-right:5px;font-size:13px;white-space:nowrap}
@@ -235,9 +274,9 @@ main>section {width:100%;max-width:1050px;margin-inline:auto}
 #results article {display:flex;flex-wrap:wrap;align-items:center;gap:10px;padding:16px 0;border-top:1px solid var(--line)}
 #results article .info {flex:1;min-width:min(100%,175px)}
 #results article b {display:block;overflow-wrap:anywhere;line-height:1.5}
-#results article small {display:block;margin-top:3px}
+#results article small {display:block;margin-top:3px;overflow-wrap:anywhere}
 #results article .row-note {flex-basis:100%;overflow-wrap:anywhere}
-#results article .row-actions {justify-content:flex-end;gap:7px}
+#results article .row-actions {justify-content:flex-end;gap:7px;max-width:100%}
 #results article .row-actions button {font-size:13px;padding:6px 11px;min-height:33px}
 .pill {display:inline-block;padding:4px 8px;white-space:nowrap;line-height:1.4;border-radius:7px;font-size:12px;color:#d6d7ee;background:#2b3249}
 .pill.good {background:#184141;color:#82efd5}
@@ -246,6 +285,21 @@ main>section {width:100%;max-width:1050px;margin-inline:auto}
 .pill.lamp-3 {background:#362b47;color:var(--pink)}
 .pill.lamp-1 {color:#f6f6ff;background:#393d54}
 #skipped {max-height:380px;overflow:auto}
+#all .skip-hint {display:block;margin:-2px 0 12px;color:var(--muted)}
+#skipped .reason {display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr) auto;align-items:center;padding:7px 7px 7px 0;gap:4px 14px}
+#skipped .reason :is(.by,p) {min-width:0;overflow-wrap:anywhere}
+#skipped .solo {min-width:100px;justify-content:center}
+#skipped .unavailable {max-width:142px;text-align:right;color:var(--muted);font-size:12px;overflow-wrap:anywhere}
+@media(max-width:840px){
+ #skipped .reason {grid-template-columns:minmax(0,1fr) auto;gap:5px 8px}
+ #skipped .reason p {grid-column:1;grid-row:2}
+ #skipped .reason :is(.solo,.unavailable) {grid-column:2;grid-row:1/3}
+ #skipped .reason .unavailable {max-width:100px}
+}
+@media(max-width:400px){
+ #skipped .reason {grid-template-columns:minmax(0,1fr)}
+ #skipped .reason :is(.solo,.unavailable) {grid-column:1;grid-row:3;max-width:none;justify-self:start;text-align:left}
+}
 #all {margin-inline:var(--pad);border-top:1px solid var(--line);padding-bottom:7px}
 #all summary {padding:15px 0}
 details,summary {color:inherit}
@@ -306,7 +360,11 @@ dialog header {margin-bottom:16px}
 dialog footer {display:flex;justify-content:flex-end;gap:12px;margin-top:22px}
 dialog p {white-space:pre-line;line-height:1.85;color:#c8cfe6}
 dialog p+p {margin-top:11px}
-#confirmItems {margin-top:12px;padding:9px 14px 9px 37px;background:#111421;border-radius:10px;max-height:min(28vh,240px);overflow:auto;color:var(--soft);font-size:13px}
+#confirmDialog[open] {display:grid;grid-template-rows:auto minmax(0,1fr) auto;overflow:hidden}
+#confirmDialog header {min-width:0;overflow-wrap:anywhere}
+#confirmDialog footer {flex-wrap:wrap}
+#confirmBody {min-width:0;overflow:auto;overscroll-behavior:contain}
+#confirmItems {margin-top:12px;padding:9px 14px 9px 37px;background:#111421;border-radius:10px;color:var(--soft);font-size:13px}
 #confirmItems li {padding:4px 0;overflow-wrap:anywhere}
 #confirmItems li::marker {color:var(--muted)}
 #releaseDialog {width:min(620px,94vw)}
@@ -324,6 +382,30 @@ dialog p+p {margin-top:11px}
 #helpBody li::before {content:counter(help);position:absolute;left:0;top:1px;display:grid;place-items:center;width:23px;height:23px;color:var(--mint);background:#1b3c40;border-radius:7px;font-size:13px}
 #helpTitle {display:flex;align-items:center;gap:9px}
 #helpTitle .ico {color:var(--mint)}
+#publicationDialog[open] {width:min(560px,94vw);max-height:90vh;display:grid;grid-template-rows:auto auto minmax(0,1fr) auto;overflow:hidden}
+#publicationDialog header {min-width:0;margin-bottom:10px}
+#publicationDialog header small {display:block;margin-top:6px;overflow-wrap:anywhere}
+#publicationDialog footer {margin-top:15px;gap:10px;flex-wrap:wrap}
+#publicationDialog label {display:flex;align-items:center;gap:11px;cursor:pointer;min-width:0}
+#publicationDialog input {width:16px;height:16px;flex:none;margin:0}
+#publicationDialog .publication-tools {border-block:1px solid var(--line);padding:10px 11px;gap:6px;flex-wrap:wrap}
+#publicationCount {color:var(--mint);font-variant-numeric:tabular-nums}
+#publicationList {overscroll-behavior:contain;overflow-y:auto;overflow-x:hidden;max-height:49vh;min-width:0;scrollbar-gutter:stable}
+#publicationList label {padding:10px 11px;border-bottom:1px solid var(--line)}
+#publicationList label:hover {background:#b887fc10}
+#publicationList label:focus-within {box-shadow:inset 0 0 0 2px var(--mint)}
+#publicationList b,#publicationList small {display:block;overflow-wrap:anywhere}
+#publicationList small {margin-top:2px}
+#publicationList label:not(:has(:checked)) b {font-weight:500;color:var(--muted)}
+#publicationList label:has(:checked) {background:#84ffe706}
+#publicationError {color:#ffb2c4;flex-basis:100%;overflow-wrap:anywhere}
+@media(max-height:510px),(max-width:440px) {
+ #publicationDialog[open] {max-height:95vh;padding:12px 14px}
+ #publicationDialog header,#publicationDialog header small {margin:0}
+ #publicationDialog .publication-tools {margin-top:6px;padding-block:6px}
+ #publicationDialog footer {margin-top:8px}
+ #publicationList label {padding-block:7px}
+}
 #metaDialog .label {color:var(--muted);margin-top:14px;font-size:13px;display:block}
 #metaTitle {font-size:16px;margin-top:4px}
 #metaDesc,#metaFile {white-space:pre-wrap;line-height:1.7;background:#111421;border-radius:8px;padding:12px;margin-block:8px;font-family:inherit}
@@ -382,18 +464,17 @@ dialog p+p {margin-top:11px}
  :root {--column:0px;--gutter:18px;--pad:17px}
  aside {position:relative;width:100%;overflow:visible;display:grid;gap:10px 12px;grid-template-columns:1fr auto;padding:12px var(--gutter) 0;border-right:none;border-bottom:1px solid #2e3348}
  .brand {grid-row:1;grid-column:1;gap:10px}
- .brand div:last-child {display:flex;align-items:center;flex-direction:row-reverse;gap:8px}
  .brand-mark {width:32px;border-radius:10px}
- .brand-id {font-size:13px}
  #status {grid-row:1;grid-column:2;justify-self:end;justify-content:flex-end;max-width:210px;padding-block:4px}
- #nav {grid-column:1/-1;grid-row:2;overflow-x:auto;flex-direction:row;gap:2px;scrollbar-width:thin}
+ #nav {grid-column:1/-1;grid-row:2;flex-direction:row;gap:2px;flex-wrap:wrap}
  #nav button {font-size:14px;flex:1;gap:6px;padding:9px 8px;border-radius:0;justify-content:center;min-height:42px;border-bottom:2px solid transparent}
+ #nav button:focus-visible {outline-offset:-4px}
  #nav button .ico {width:17px;height:17px}
  #nav button .badge,#nav button[data-tab="曲库与灯表"]::before {display:none}
  #nav button.on {border-bottom-color:var(--mint);background:transparent}
  #nav button[data-tab] {margin:0}
  .head {margin-bottom:15px}
- main {padding-block:18px}
+ main {min-height:0;padding-block:18px}
  h1 {font-size:23px}
  .head .folder {min-height:35px;font-size:13px}
  #results article .row-actions {justify-content:flex-start}
@@ -422,7 +503,9 @@ dialog p+p {margin-top:11px}
 }
 @media(max-width:440px) {
  :root {--gutter:12px;--pad:13px}
- #nav button {font-size:12px;padding-inline:3px;white-space:nowrap;flex:1 0 auto}
+ #nav {display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
+ #nav button {font-size:12px;padding-inline:3px;white-space:nowrap;min-height:34px;padding-block:6px}
+ #status {max-width:120px;padding-inline:4px}
  .head .folder {width:100%}
  #dayBtn {font-size:12px}
  .bottom {align-items:stretch;flex-direction:column}
@@ -450,7 +533,6 @@ dialog p+p {margin-top:11px}
 .chips.two {grid-template-columns:1fr 1fr;max-width:365px}
 .capture-row {flex-wrap:wrap;padding:17px 0 18px;align-items:center}
 .capture-row .fill {min-width:min(100%,200px)}
-#captureMode {width:auto;max-width:100%}
 #retentionOptions {flex-wrap:wrap;row-gap:12px}
 #retentionOptions .fill {min-width:min(232px,100%)}
 #retentionOptions h3 {display:flex;gap:5px;align-items:center}
@@ -462,8 +544,9 @@ dialog p+p {margin-top:11px}
 #retentionList {margin-top:8px;max-height:210px;overflow:auto}
 #retentionList p {padding:7px 0;border-top:1px solid var(--line);overflow-wrap:anywhere}
 #retentionList strong {display:block;color:var(--text);font-weight:500}
-#recordRetention {margin-top:5px;display:block}
-#recordRetention:empty {display:none}
+#recordRetention,#lastRetention {margin-top:5px;display:block;overflow-wrap:anywhere}
+#recordRetention:empty,#lastRetention:empty {display:none}
+#recordPolicy {flex:1;min-width:min(100%,220px)}
 .chips + .chips {margin-top:7px}
 .chips label {position:relative;cursor:pointer;min-width:0}
 .chips input {position:absolute;inset:0;opacity:0;cursor:pointer;margin:0;width:100%;height:100%}
@@ -493,13 +576,15 @@ dialog p+p {margin-top:11px}
 .pill.lamp--2 {color:#95ceff;background:#1e3352}
 .pill.lamp--3 {color:#aee8a1;background:#234334}
 .pill.lamp--4 {color:#ccaaff;background:#3b2a52}
-.criteria {display:flex;align-items:center;gap:8px;flex-wrap:wrap}
-.criteria button.link {padding:0;min-height:0;font-size:inherit}
+.head .criteria {max-width:100%;text-wrap:balance;word-break:keep-all}
+.criteria button.link {padding:0;min-height:0;margin-left:8px;font-size:inherit;vertical-align:baseline}
 @media(max-width:865px) {
- .pref-grid,.pref-grid.modes {grid-template-columns:minmax(0,1fr);gap:19px}
  .pref-tabs {gap:17px}
  .pref-grid,.pref-step {padding:17px 0}
  .prefs .chips.two {max-width:none}
+}
+@media(max-width:600px) {
+ .pref-grid,.pref-grid.modes {grid-template-columns:minmax(0,1fr);gap:19px}
 }
 @media(max-width:430px) {
  .pref-tabs {gap:12px}
@@ -532,10 +617,13 @@ dialog p+p {margin-top:11px}
 .sky>.orbit {width:clamp(470px,47vw,670px);right:-14%;bottom:-290px;opacity:.27;transform:rotate(17deg)}
 aside {isolation:isolate;z-index:2;border-right:1px solid #3c2a56;background:linear-gradient(167deg,#21143d 0,#110d25 34%,#110b21 75%,#1d1030 100%);box-shadow:3px 0 24px #05020c38}
 aside::before {inset:0;z-index:-2;background:var(--key);mask-image:linear-gradient(180deg,#000,transparent 27%,transparent 61%,#000);opacity:.44}
-aside>.bough {z-index:-1;bottom:128px;left:-9%;width:119%;height:clamp(0px,calc(100vh - 545px),235px);transform:scale(-1,-1);opacity:.93}
+aside>.bough {z-index:-1;bottom:128px;left:0;width:100%;height:clamp(0px,calc(100vh - 545px),235px);transform:scale(-1,-1);overflow:hidden;opacity:.93}
 .brand-mark {border-radius:50%;background:linear-gradient(145deg,#4c3966,#291941);box-shadow:0 0 0 1px #ffeabf,0 0 0 4px #2a164d,0 0 0 5px #b470e277,0 0 16px #da61ef32}
 .brand-name {letter-spacing:.05em;font-family:var(--serif);font-weight:700}
-.brand-id {display:table;color:var(--gold);letter-spacing:.14em;margin-bottom:2px;font-size:12px}
+@media(min-width:1001px) and (max-width:1150px) {
+ .brand {gap:9px;margin-inline:1px}
+ .brand-name {font-size:15px;letter-spacing:0}
+}
 #nav button {color:#c8bfdc;border-radius:6px}
 #nav button .ico {color:#b19fd0}
 #nav button:hover {background:#3929528c}
@@ -560,6 +648,7 @@ button:active:not(:disabled) {background:#513576}
 button.help {color:#bcaedb}
 button.help:hover:not(:disabled),button.help:focus-visible {color:#fed8f1;background:#ff7bcb18}
 input,textarea,select,#logs,#confirmItems,#metaDesc,#metaFile {background:#100d20}
+input,textarea,select {border-color:#796593}
 input::placeholder,textarea::placeholder {color:#a097bb}
 button.main,#pickFiles {background:linear-gradient(112deg,#ffabdc 0%,#f89cdd 31%,#cbacff 74%,#9adcfb 110%);border:1px solid #ffd7f582;box-shadow:inset 0 1px #ffeff95c,0 3px 19px #b041cb21;color:#24102f;letter-spacing:.045em}
 button.main:hover:not(:disabled),#pickFiles:hover:not(:disabled) {background:linear-gradient(110deg,#ffcce8,#f4b3f2,#a6e8ff);border-color:#ffe3f4}
@@ -602,14 +691,19 @@ button#end {border-color:#ff94aa;box-shadow:none}
 #login {background:#41203c;border-color:#753764}
 #login.ready {background:#241934;border-color:#554462}
 #login:hover:not(:disabled) {background:#532949;border-color:#9a5781}
-#auto,.prefs :is(input[role=switch]) {background-color:#574870}
+#auto,.prefs :is(input[role=switch]) {background-color:#796593}
 #auto:checked,.prefs input[role=switch]:checked {background:linear-gradient(90deg,#7aebf1,#98fae5)}
 #toast {background:#201c3b;border-color:#64548e;color:#faf1ff}
 .progress-track {background:#34294e}
 .progress-fill {background:linear-gradient(90deg,#ed70c7,#ac86ff 51%,#61edff)}
 .pill {background:#37294f;color:#eee1fe;border-radius:5px}
 .pill.good {background:#15383f;color:#88f3eb}
-.pill.alarm {background:#46303a;color:#ffcc93}
+.pill.alarm {background:#49223d;color:#ffb9d6}
+.pill.processing {background:#352b63;color:#d9caff}
+.pill.manual {display:inline-flex;align-items:center;gap:5px;background:#493323;color:#ffdb98}
+.pill.manual::before {content:'';width:10px;height:10px;border:1px solid currentColor;border-radius:50%;background:linear-gradient(currentColor 0 0) 50% 2px/1px 4px no-repeat,linear-gradient(currentColor 0 0) 5px 5px/3px 1px no-repeat}
+#results :is(.pill.manual + .row-actions [data-focus-clip],.media-alert small.warn + button) {color:#ffe5b6;background:#38293b;border-color:#a57b58}
+#results :is(.pill.manual + .row-actions [data-focus-clip],.media-alert small.warn + button):hover:not(:disabled) {background:#543547;border-color:var(--gold)}
 .pill.lamp-1 {background:#484362;color:#fff}
 .pill.lamp-2 {background:#574222;color:#ffe29d}
 .pill.lamp-3 {background:#49305f;color:#ffbbec}
@@ -648,7 +742,7 @@ dialog::backdrop {background:#06030dc4;backdrop-filter:none}
 }
 @media(max-width:805px) {
  .sky {left:0}
- .sky>.bough {top:56px;right:-25px;width:216px;opacity:.68}
+ .sky>.bough {top:56px;right:-25px;width:216px;opacity:.68;mask-image:linear-gradient(#000 37%,#0004 55%,#0005)}
  aside>.bough {display:none}
  #nav button.on {background:linear-gradient(0deg,#ab509637,transparent);box-shadow:none;border-bottom:2px solid #ff98d8;color:#ffc0e7;border-radius:0}
  .head h1::after {max-width:110px}
@@ -672,6 +766,60 @@ dialog::backdrop {background:#06030dc4;backdrop-filter:none}
  #pickFiles {padding-inline:14px}
  #manualFiles {padding-inline:8px}
 }
+/* Short desktop windows at 125% / 150% scaling. Keep the title and folder on one row. */
+@media(max-width:900px) and (max-height:640px) {
+ main {padding-block:12px}
+ .head {margin-bottom:12px}
+ .pad,.pref-grid,.capture-row,.pref-footer {padding-block:12px}
+ .pref-tabs {margin-bottom:12px}
+ .guide {margin-bottom:12px;padding:10px 12px}
+ .bottom {padding-block:10px;gap:10px}
+ #publishing {padding-block:8px}
+}
+@media(max-width:805px) and (max-height:640px) {
+ aside {padding-top:8px;row-gap:5px}
+ .brand-mark {width:28px}
+ #nav button {min-height:38px;padding-block:7px}
+}
+@media(min-width:441px) and (max-width:805px) and (max-height:640px) {
+ .head:has(>button) {display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 10px}
+ .head:has(>button)>div {display:contents}
+ .head>button {grid-area:1/2}
+ .head p {grid-column:1/-1}
+ .guide {display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 8px}
+ .guide>div:first-child {display:contents}
+ .guide .menu-trail {gap:2px 4px;font-size:13px}
+ .guide .row {grid-area:1/2}
+ .guide p {grid-column:1/-1;margin:0}
+}
+@media(max-height:520px) {
+ #pickArea {min-height:157px;padding-block:8px;gap:4px}
+ #pickArea .picture {width:clamp(130px,31vh,162px)}
+ .guide {margin-bottom:8px;padding-block:6px}
+ .controls .input-label {margin-bottom:5px}
+ #confirmDialog {padding:16px}
+ #confirmDialog header {margin-bottom:10px}
+ #confirmDialog footer {margin-top:12px}
+}
+#mediaTools {display:flex;align-items:center;justify-content:flex-end;gap:14px;flex-wrap:wrap;padding:10px var(--pad)}
+#mediaTools .link {font-size:13px}
+#results.recoverable .empty {padding-bottom:6px}
+#results.skip-only .empty {padding:16px var(--pad) 20px}
+#results.recoverable .empty b {color:var(--text)}
+#mediaTools.recoverable {justify-content:center;padding:12px var(--pad) 34px}
+#repairDialog[open] {display:grid;grid-template-rows:auto minmax(0,1fr) auto;max-height:92vh;overflow:hidden}
+#repairDialog .repair-body {overflow:auto;overflow-wrap:anywhere;padding:2px 4px 5px}
+#repairDialog label {display:block;margin:12px 0 6px}
+#repairDialog select {width:100%;max-width:100%;margin-bottom:6px}
+#repairDialog footer {flex-wrap:wrap;gap:10px}
+#repairSource {font-size:13px;color:var(--muted)}
+#repairFlag {font-size:13px;color:var(--warn)}
+#repairChoices {display:flex;align-items:flex-start;gap:8px}
+#repairChoices input {margin-top:3px;flex:none}
+#clipHolds {margin:7px 0 0;line-height:1.65;overflow-wrap:anywhere}
+#results article .media-alert {flex-basis:100%;display:flex;align-items:center;gap:9px;flex-wrap:wrap}
+#results article .media-alert small {flex:1;min-width:min(100%,214px);line-height:1.65}
+@media(max-height:510px){#repairDialog {padding:14px 18px}#repairDialog header {margin-bottom:8px}#repairDialog footer {margin-top:10px}}
 </style>
 </head>
 <body>
@@ -782,16 +930,20 @@ dialog::backdrop {background:#06030dc4;backdrop-filter:none}
  </svg>
 </div>
 <aside>
- <svg aria-hidden="true" class="bough" viewBox="0 0 360 248"><use href="#sakura"/></svg>
+ <svg aria-hidden="true" class="bough" viewBox="30 0 302 248"><use href="#sakura"/></svg>
  <div class="brand">
   <div class="brand-mark"><i data-icon="disc"></i><img id="mascot" alt="" hidden></div>
-  <div><span class="brand-id">IIDX 22–34</span><strong class="brand-name">白灯录像助手</strong></div>
+  <strong class="brand-name"><span class="brand-id">IIDX</span>录像助手</strong>
  </div>
  <nav id="nav" aria-label="主菜单"></nav>
  <button id="status" disabled><span class="led"></span><span id="statusText">正在准备</span></button>
 </aside>
 <main>
  <div id="err" role="alert"></div>
+ <div id="draftNotice" class="bar" hidden>
+  <span id="draftText" role="status"></span>
+  <button id="editDraft" class="link s">查看修改</button>
+ </div>
  <section data-t="离线剪辑" data-icon="cut">
   <header class="head">
    <div>
@@ -862,7 +1014,7 @@ dialog::backdrop {background:#06030dc4;backdrop-filter:none}
      <input type="date" id="day" aria-label="指定练习日期" hidden>
      <button id="resetDay" hidden class="s ghost">重置</button>
     </div>
-    <button id="scan" class="main cta" disabled><i data-icon="cut"></i>开始分析</button>
+     <button id="scan" class="main cta" disabled><i data-icon="cut"></i><span id="scanLabel">开始分析</span></button>
    </div>
   </div>
   <div class="bottom-note"><i data-icon="shield"></i><span id="scanScope">离线导入始终保留原录像。22–34 代按成绩筛选，段位合格后整场出片。</span></div>
@@ -909,17 +1061,20 @@ dialog::backdrop {background:#06030dc4;backdrop-filter:none}
       <button id="importRecording" class="s" hidden>转到离线剪辑</button>
      </div>
      <small id="recordFile"></small>
-     <small id="recordRetention"></small>
+      <small id="lastRetention"></small>
      <small class="warn" id="recordWarning" hidden></small>
     </div>
    </div>
    <div id="recordPost" class="post-wrap"></div>
    <div class="bottom">
-    <small>游戏退出满 12 秒后停录。进程名留空时手动结束。</small>
+     <div id="recordPolicy">
+      <small id="recordEndHint">游戏退出满 12 秒后自动停录并剪辑。</small>
+      <small id="recordRetention" role="status"></small>
+     </div>
     <div class="record-actions">
      <button class="s" id="obsLaunch" disabled hidden><i data-icon="launch"></i>启动 OBS</button>
-     <button class="main cta" id="begin" disabled><i data-icon="record"></i>开始整场录制</button>
-     <button class="main cta" id="end" hidden disabled><i data-icon="stop"></i>结束并处理</button>
+      <button class="main cta" id="begin" disabled><i data-icon="record"></i><span id="beginLabel">开始整场录制</span></button>
+     <button class="main cta" id="end" hidden disabled><i data-icon="stop"></i><span id="endLabel">结束并处理</span></button>
     </div>
    </div>
   </div>
@@ -931,29 +1086,45 @@ dialog::backdrop {background:#06030dc4;backdrop-filter:none}
   </header>
   <div id="resultsPostCard" class="panel" hidden><div class="post-wrap" id="resultsPost"></div></div>
   <div class="panel">
-   <div class="section-row summary-head">
-    <div class="fill"><h2>成片列表</h2><small id="selectionScope" hidden></small></div>
+   <div class="section-row summary-head" id="clipSummary">
+    <div class="clip-heading">
+     <div id="clipsHeading" role="group" aria-label="成片列表" tabindex="-1" aria-describedby="clipPagerStatus">
+      <h2 id="clipsTitle">成片列表</h2>
+      <div id="clipFilters" role="group" aria-label="按发布状态筛选" hidden>
+       <button id="clipsPending" data-scope="pending" aria-controls="results" aria-pressed="true">未发布 <span id="pendingCount">0</span></button>
+       <button id="clipsPublished" data-scope="published" aria-controls="results" aria-pressed="false">已发布 <span id="publishedCount">0</span></button>
+       <button id="clipsAll" data-scope="all" aria-controls="results" aria-pressed="false">全部 <span id="totalCount">0</span></button>
+      </div>
+     </div>
+     <small id="selectionScope" hidden></small>
+    </div>
     <div id="selectionTools" class="row" hidden>
      <label id="selectAllLabel" for="selectAllClips"><input type="checkbox" id="selectAllClips" aria-describedby="selectionScope" disabled><span id="selectAllText">全选</span></label>
      <button id="uploadSelected" class="s main" disabled>上传所选（0）</button>
      <button data-help="uploadSelected"></button>
     </div>
-    <div class="row clear-tools">
+    <div class="row clear-tools" id="clearTools">
      <button id="clearResults" class="s" disabled><i data-icon="clear"></i>清空列表</button>
      <button data-help="clear"></button>
     </div>
    </div>
    <div id="results"></div>
    <div class="pager" id="clipPager" hidden></div>
+   <div id="mediaTools" hidden>
+    <button class="link" id="auditClips" hidden>检查成片文件</button>
+    <button class="link" id="restoreClips" hidden>找回记录</button>
+    <button data-help="fileRecovery"></button>
+   </div>
    <details id="all" hidden>
     <summary><i data-icon="list"></i><span id="skippedLabel"></span><i data-icon="down" class="arrow"></i></summary>
+    <small class="skip-hint">单独导出只保存到成片目录，不自动上传。<span id="missingSourceHelp" hidden>找不到原录像时，请将原文件放回原处，再展开此列表。</span></small>
     <div id="skipped"></div>
    </details>
   </div>
  </section>
  <section data-t="曲库与灯表" data-icon="disc" hidden>
   <header class="head">
-   <div><h1>曲库与灯表 <button data-help="library"></button></h1><p id="db"></p></div>
+   <div><h1 id="catalogHeading" tabindex="-1" aria-describedby="songPagerStatus">曲库与灯表 <button data-help="library"></button></h1><p id="db"></p></div>
    <button id="update"><i data-icon="refresh"></i><span id="updateLabel">检查更新</span></button>
   </header>
   <div class="panel">
@@ -998,9 +1169,8 @@ dialog::backdrop {background:#06030dc4;backdrop-filter:none}
   <div role="tabpanel" class="panel prefs" id="prefsPlayer" aria-labelledby="settingsPlayer">
    <div class="pref-fields">
     <div class="between capture-row">
-     <div class="fill"><h3><label for="captureMode">单曲剪辑</label> <button data-help="capture"></button></h3>
-      <small id="captureHint">22–34 代共用下方条件。段位合格后整场剪辑。</small></div>
-     <select id="captureMode"><option value="auto">按成绩筛选</option><option value="all">所有代都剪完整单曲</option></select>
+     <div class="fill"><h3>单曲剪辑 <button data-help="capture"></button></h3>
+      <small id="captureHint">22–34 代共用下方条件，首次也须升灯或刷新最高 EX SCORE。段位合格后整场剪辑（试用）。</small></div>
     </div>
     <div class="pref-grid modes" id="scoreModes">
      <div>
@@ -1209,7 +1379,7 @@ dialog::backdrop {background:#06030dc4;backdrop-filter:none}
  <div id="publishing" hidden>
   <div class="between auth-row">
    <span id="postHeading" hidden><i data-icon="tv"></i>B 站投稿</span>
-   <label id="autoBox" for="auto"><i data-icon="tv"></i>自动上传到 B 站<input type="checkbox" role="switch" id="auto" disabled></label>
+   <label id="autoBox" for="auto"><i data-icon="tv"></i>自动上传到 B 站<input type="checkbox" role="switch" id="auto" aria-label="自动上传到 B 站" aria-describedby="uploadRoute deliveryHint" disabled><span id="uploadRoute" role="status" hidden></span></label>
    <div class="bar tiny">
     <span class="muted" id="auth">未检查登录</span>
     <button id="login" disabled>扫码登录 B 站</button>
@@ -1220,9 +1390,11 @@ dialog::backdrop {background:#06030dc4;backdrop-filter:none}
  </div>
  <div id="localOnly" hidden><i data-icon="shield"></i>仅本地处理，已停用 B 站上传。</div>
  <div id="queueBar" class="queue-bar bar" hidden>
-  <small id="queueCount" class="fill"></small>
+  <small id="queueCount" class="fill" role="status"></small>
   <button id="queueLink" class="link s">查看成片</button>
   <button id="queueFilter" class="link s" hidden aria-pressed="false">只看队列</button>
+  <button id="undoPublished" class="link s" hidden aria-haspopup="dialog">撤销标记</button>
+  <button id="markPublished" class="s" hidden aria-haspopup="dialog"><i data-icon="check"></i>已手动发布</button>
   <button id="pause" class="s" hidden>本条后暂停</button>
   <button id="upload" class="s" disabled>继续队列</button>
   <button data-help="queue"></button>
@@ -1245,12 +1417,13 @@ dialog::backdrop {background:#06030dc4;backdrop-filter:none}
   <p class="small fill" id="progressSummary"></p>
   <button id="viewClips" class="link" hidden>查看成片<i data-icon="right"></i></button>
  </div>
+ <p class="small warn" id="clipHolds" role="status" hidden></p>
  <details id="progressDetails" hidden>
   <summary><span id="detailsTitle">查看跳过原因</span><i class="arrow" data-icon="down"></i></summary>
   <div id="progressReasons"></div>
  </details>
 </div>
-<div id="toast" role="status" hidden><i data-icon="check"></i><span id="toastText"></span><button class="icon-button" data-dismiss="toast" aria-label="关闭提示"><i data-icon="x"></i></button></div>
+<div id="toast" role="status" hidden><i data-icon="check"></i><span id="toastText"></span><button id="toastUndo" class="link" hidden>撤销</button><button class="icon-button" data-dismiss="toast" aria-label="关闭提示"><i data-icon="x"></i></button></div>
 <dialog id="obsDialog" aria-labelledby="obsTitle" aria-describedby="obsCurrent obsExplain obsWhy">
  <header class="between"><h2 id="obsTitle">要调整 OBS 录像设置吗？</h2>
   <button class="icon-button" id="obsCancel" aria-label="取消开练"><i data-icon="x"></i></button></header>
@@ -1268,10 +1441,38 @@ dialog::backdrop {background:#06030dc4;backdrop-filter:none}
  <header class="between"><h2 id="helpTitle"></h2><button id="helpClose" class="icon-button" data-close aria-label="关闭帮助"><i data-icon="x"></i></button></header>
  <div id="helpBody"></div><footer><button data-close class="main">知道了</button></footer>
 </dialog>
-<dialog id="confirmDialog" aria-labelledby="confirmTitle">
- <header><h2 id="confirmTitle"></h2></header><p id="confirmText"></p>
- <ol id="confirmItems" aria-label="本次上传的成片" tabindex="0" hidden></ol>
+<dialog id="publicationDialog" aria-labelledby="publicationTitle" aria-describedby="publicationHint">
+ <header>
+  <h2 id="publicationTitle">标记为已手动发布</h2>
+  <small id="publicationHint"></small>
+ </header>
+ <div class="between publication-tools">
+  <label><input id="publicationAll" type="checkbox" aria-controls="publicationList">全选</label>
+  <small id="publicationCount" role="status"></small>
+ </div>
+ <div id="publicationList" role="group" aria-labelledby="publicationTitle"></div>
+ <footer>
+  <small id="publicationError" role="alert" hidden></small>
+  <button id="publicationCancel" autofocus data-close>取消</button>
+  <button id="publicationConfirm" class="main">确认标记</button>
+ </footer>
+</dialog>
+<dialog id="confirmDialog" aria-labelledby="confirmTitle" aria-describedby="confirmText">
+ <header><h2 id="confirmTitle"></h2></header>
+ <div id="confirmBody" tabindex="0" role="region" aria-label="核对操作内容">
+  <p id="confirmText"></p>
+  <ol id="confirmItems" aria-label="本次上传的成片" hidden></ol>
+ </div>
  <footer><button id="confirmNo" autofocus>取消</button><button id="confirmYes" class="main">确认</button></footer>
+</dialog>
+<dialog id="draftDialog" aria-labelledby="draftTitle" aria-describedby="draftSummary">
+ <header><h2 id="draftTitle">有未保存的设置</h2></header>
+ <p id="draftSummary" tabindex="0"></p>
+ <footer>
+  <button id="draftCancel" autofocus>取消</button>
+  <button id="draftEdit">返回设置</button>
+  <button id="draftSave" class="main">保存并继续</button>
+ </footer>
 </dialog>
 <dialog id="folderDialog" aria-labelledby="folderTitle">
  <header><h2 id="folderTitle">未能自动打开目录</h2></header>
@@ -1313,6 +1514,22 @@ dialog::backdrop {background:#06030dc4;backdrop-filter:none}
   <small id="pictureTime"></small>
  </div>
  <p id="cutNote"></p><p id="source"></p>
+ <button id="previewRepair" class="link" hidden>从原录像补剪 / 重选音轨</button>
+</dialog>
+<dialog id="repairDialog" aria-labelledby="repairTitle">
+ <header><h2 id="repairTitle">从原录像补剪</h2></header>
+ <div class="repair-body">
+  <p id="repairSource"></p>
+  <p id="repairFlag"></p>
+  <div id="trackChoice">
+   <label for="repairTrack">成片音轨</label>
+   <select id="repairTrack"></select>
+   <p class="small">请选择有游戏声音的音轨，留意麦克风或语音聊天。</p>
+  </div>
+  <label id="repairChoices" hidden><input type="checkbox" id="takeScore"><span id="recoveredTitle"></span></label>
+  <p class="small">另存为新文件，列表改用新版。已有文件保留，不会自动上传或回收原片。</p>
+ </div>
+ <footer><button id="repairCancel" autofocus>取消</button><button class="main" id="repairConfirm">另存成片</button></footer>
 </dialog>
 <script>
 'use strict';
@@ -1386,8 +1603,15 @@ async function api(op,data={}){
 }
 let latest,catalog=[],tab=0,selecting=false,working=false,connecting=false,stopping=false;
 const busy=()=>working||connecting||selecting||!!latest?.busy||!!latest?.owner;
-function flash(text){
- set('toastText',text);show('toast');clearTimeout(flash.timer);flash.timer=setTimeout(()=>show('toast',false),4600);
+function flash(text,undo=null){
+ const quick=$('toastUndo');
+ quick.onclick=undo?guarded(undo):null;
+ show('toastUndo',!!undo);
+ set('toastText',text);show('toast');clearTimeout(flash.timer);
+ flash.timer=setTimeout(()=>{
+  if(undo&&$('toast').contains(document.activeElement))return;
+  show('toast',false);quick.onclick=null;
+ },undo?9000:4600);
 }
 function error(e){
  const text=String(e?.message||e||'');
@@ -1412,9 +1636,10 @@ function ask(title,text,yes='确认',items=[]){
  const dialog=$('confirmDialog');dialog.returnValue='';
  set('confirmTitle',title);set('confirmText',text);set('confirmYes',yes);
  $('confirmItems').replaceChildren(...items.map(item=>element('li','',item)));
- show('confirmItems',items.length>0);$('confirmItems').scrollTop=0;
+ show('confirmItems',items.length>0);
  return new Promise(resolve=>{
-  dialog.addEventListener('close',()=>resolve(dialog.returnValue==='yes'),{once:true});dialog.showModal();
+  dialog.addEventListener('close',()=>resolve(dialog.returnValue==='yes'),{once:true});
+  dialog.showModal();$('confirmBody').scrollTop=0;
  });
 }
 click('confirmYes',()=>$('confirmDialog').close('yes'));
@@ -1433,18 +1658,18 @@ const tips={
  minGrade:['最低评分','按本次 DJ LEVEL 筛选。选择「AA 及以上」可保留 AA 和 AAA。选了评分门槛但无法确认评分时会跳过。','四项筛选都要符合。即使第一次使用，结算页也要能确认升灯或刷新最高 EX SCORE。'],
  upgrade:['升灯时再剪一条','同一谱面再次升灯，且这次达到白灯、闪灯或 FC 时，再剪一条。例如从白灯升到闪灯。为了避免产生大量不必要的成片和投稿，升灯和升分不提供更细的筛选选项。'],
  recordScore:['刷新分数时再剪一条','同一谱面这次拿到 AAA 并刷新最高 EX SCORE 时，再剪一条。已经是 AAA，再提高 1 分也算。为了避免产生大量不必要的成片和投稿，升灯和升分不提供更细的筛选选项。','同时升灯和升分只剪一条。'],
- autoPublish:['自动投稿','默认只上传并填写信息，封面和发布由你确认。开启后，上传完成并核对封面和投稿信息后会直接发布。创作声明会选择「内容无需标注」。','是否上传由「离线剪辑」「开练」的当次开关或「成片」中的上传操作决定。只保存设置不会上传。'],
+ autoPublish:['自动投稿','默认只上传并填写信息，封面和发布由你确认。开启后，上传完成并核对封面和投稿信息后会直接发布。创作声明会选择「内容无需标注」。','自动上传开关按「离线剪辑」和「开练」分别记住。开启自动投稿后，这些已开启上传的入口会直接提交新成片。保存设置不会补传旧视频。'],
  cover:['封面来源','优先选第一张可用的 B 站推荐图，或在本地文件夹中随机选择。找不到图片或无法确认封面时会暂停，请在原稿件上处理。'],
  coverFolder:['封面文件夹','建议使用 16:9 或接近这一比例的横图。每条视频从文件夹里随机选一张，本轮用过的图片不会重复。中途新增的图片也会加入本轮，全部用完后再开始下一轮。','支持 JPG、PNG 和 WebP。不会修改原图，重试同一稿件时优先沿用原图。'],
  group:['加入指定合集','选「同一合集」时，所有稿件加入你指定的合集。选「按谱面等级」时，可将 12 级发到 IIDX-12，11 级发到 IIDX-11。每条按实际等级处理，与歌曲首发版本无关。','可以从助手内已登录的投稿页读取合集，或填写完整名称。没有对应规则或读不出等级时使用「其他成片」，留空则不加入。找不到指定合集或有重名时会暂停核对，不会改投其他合集。'],
  quiet:['不生成更新推送','只对实际加入合集的稿件生效。助手会逐稿检查此选项。关闭合集时会取消勾选。'],
  tags:['自定义标签','用英文逗号、中文逗号或顿号分隔。忽略空项和重复的标签，最多 10 个。留空后不会补回默认值。若投稿页要求标签，助手会停在原页等你处理。'],
- capture:['单曲剪辑与段位','22–34 代默认按相同条件筛选。标题里的代数取自本次游玩的游戏，用 34 代打老歌也写【IIDX34】。无法确认代数或关键成绩时跳过。','选择「所有代都剪完整单曲」后只检查进场和结算是否完整。完整单曲可以自动上传，读到等级时可分配合集，不写入灯表。','段位认定（试用）请从刷卡前录到本局结束。最后选定 CLASS 并确认合格才整场剪一条。建议让合格画面至少停留 2 秒。','拍到 GAME OVER 时保留到本局结束，否则收在合格页。中途改选其他模式、失败或看不清合格画面时，不会导出段位。'],
- scan:['自动剪辑','22–34 代默认按成绩筛选。点「调整条件」可修改筛选条件，或改为剪出全部完整单曲。离线导入不会清理原录像。','打开本批自动上传后，各代新成片都能上传。只剪起止的单曲不写入灯表。段位请从刷卡前录到本局结束，完整保留模式选择和合格画面。','按成绩筛选时，首次出片也需要结算页的 CLEAR TYPE 或 SCORE 行能确认升灯或刷新最高 EX SCORE。同一谱面的后续剪辑由两个「再剪一条」开关控制。','分析结束后，点「打开成片目录」查看视频，也可到「成片」预览首尾或上传。'],
+ capture:['单曲剪辑与段位','22–34 代共用下方筛选条件。标题里的代数取自本次游玩的游戏，用 34 代打老歌也写【IIDX34】。无法确认代数或关键成绩时跳过。','段位认定（试用）请从刷卡前录到本局结束。34 代确认合格后，尽量保留进入挑战前 3 秒的选段画面。其他版本或未识别到选段列表时，从选定段位模式附近起剪。建议让合格画面至少停留 2 秒。','拍到 GAME OVER 时保留到本局结束，否则收在合格页。中途改选其他模式、失败或看不清合格画面时，不会导出段位。'],
+ scan:['自动剪辑','22–34 代按成绩筛选。点「调整条件」可修改游戏模式、等级、灯色和评分。离线导入不会清理原录像。','开启自动上传后，各代新成片都能上传。段位请从刷卡前录到本局结束，完整保留模式选择和合格画面。','按成绩筛选时，首次出片也需要结算页的 CLEAR TYPE 或 SCORE 行能确认升灯或刷新最高 EX SCORE。同一谱面的后续剪辑由两个「再剪一条」开关控制。','分析结束后，点「打开成片目录」查看视频，也可到「成片」预览首尾或上传。'],
  files:['选择录像与排序','请选择保留了进场黑屏、打歌过程、结算和结束转场的原始录像。支持 MP4、MKV、MOV、FLV、TS、M4V、WebM。','同一场分成多段时，从早到晚排列。可在列表用箭头调整顺序，也可按顺序粘贴多个完整路径，每行一个。','日期默认取自录像文件的最后修改时间。需要回填日期时，点「按录像日期记录」为整批指定同一天。'],
  progress:['查看处理进度','进度条包括扫描、读取结算、定位首尾和导出。多段录像会按顺序处理。预计进度不明确时，进度条会流动。','点「停止处理」后，已导出的成片保留。未达到剪辑条件、画面不完整或无法可靠识别的结果将自动跳过，可展开原因。'],
- record:['整场录制','「启动 OBS」只打开程序，不会开始录制。已运行时不用重复启动。先在 OBS 中选好游戏和手元场景，确认游戏声音在第一音轨，并开启 WebSocket 服务器。','输入密码后可以测试连接。首次开练会检查 OBS 视频输出。推荐 1920 × 1080、60 FPS，可以保留当前设置。只有明确选择调整才会修改 OBS。','点「开始整场录制」，看到已录制提示再进游戏。请保持助手和 OBS 开启。','游戏退出后等待 12 秒，期间重启游戏会继续录。助手仅结束自己启动的录制，并自动分析成片。默认保留整场原录像。可在「设置 → 常规与高级」更改保留方式。'],
- retention:['原录像保留方式','默认始终保留。保存后只影响新开练，由助手启动并停止的 OBS 整场录像。离线导入、以前的录像和成片都不会清理。','选择剪辑后回收时，整场应出的成片都要导出并通过校验。选择上传后回收时，还需本批开启自动上传，全部成片收到上传成功回执并通过核对。补传成功也会重新检查，无需等公开发布。','没有成片、取消、识别异常、文件变化或系统无法安全回收时保留原片。清空列表和标记「已处理」都不会触发回收。','系统回收站仍占用磁盘空间。需要时可在 Windows 回收站还原。'],
+ record:['整场录制','「启动 OBS」只打开程序，不会开始录制。已运行时不用重复启动。先在 OBS 中选好游戏和手元场景，确认第一音轨有游戏声音，开启 WebSocket 服务器。需要整场自动剪辑时，请关闭 OBS 的自动分割录像。','输入密码后可以测试连接。首次开练会检查 OBS 视频输出。推荐 1920 × 1080、60 FPS，可以保留当前设置。只有明确选择调整才会修改 OBS。','点「开始整场录制」，看到已录制提示再进游戏。请保持助手和 OBS 开启。','游戏退出后等待 12 秒，期间重启游戏会继续录。助手仅结束自己启动的录制，并自动分析成片。默认保留整场原录像。可在「设置 → 常规与高级」更改保留方式。'],
+ retention:['原录像保留方式','默认始终保留。保存后只影响新开练，由助手启动并停止的 OBS 整场录像。离线导入、以前的录像和成片都不会清理。','选择剪辑后回收时，整场应出的成片都要导出并通过校验。选择上传后回收时，还需开启自动上传，全部成片收到上传成功回执并通过核对。补传成功也会重新检查，无需等公开发布。','没有成片、取消、识别异常、文件变化或系统无法安全回收时保留原片。清空列表和标记「已处理」都不会触发回收。','系统回收站仍占用磁盘空间。需要时可在 Windows 回收站还原。'],
  obsPassword:['OBS 密码','首次使用时，请填写 OBS WebSocket 服务器密码。勾选「记住 OBS 密码」后，以后开练无需再填。如果在 OBS 中更改了密码，请在这里重新填写。','可在 OBS 顶部菜单「工具 → WebSocket 服务器设置 → 显示连接信息」查看密码。','点击「测试连接」或「开始整场录制」验证密码。勾选后，验证成功的密码由当前 Windows 用户加密保存。未勾选时仅本次使用。','点击「更换」可填写新密码，点击「清除」可删除助手保存的密码。'],
  obs:['在 OBS 哪里开启 WebSocket？','WebSocket 让助手在本机控制 OBS 录制。测试连接不会开始录制。',[
   '进入 OBS 主窗口，从最上方菜单选择「工具 → WebSocket 服务器设置」。英文菜单为 Tools → WebSocket Server Settings。',
@@ -1453,11 +1678,12 @@ const tips={
   '连接成功后点击「开始整场录制」。若找不到工具菜单中的选项，请确认使用正常模式启动的 OBS Studio 28 或更高版本。'
  ]],
  exe:['游戏进程与自动结束','填写游戏实际运行的进程名，例如 spice64.exe。可在 Windows 任务管理器的「详细信息」中查找，只需文件名，不用填写路径。','助手检测到游戏启动后才开始监测退出。进程消失满 12 秒，就自动停录并剪辑。留空时，请手动点「结束并处理」。'],
- upload:['扫码登录与自动上传','点「扫码登录 B 站」，用哔哩哔哩 App 在官方页面扫码并在手机上确认。上传时提示登录，在当前窗口扫码后会自动继续。','开始分析或录制前打开自动上传。本批新剪出的 22–34 代单曲和合格段位都会进入队列，结束后开关自动关闭。旧成片可在「成片」中点「上传所选」。',samePageHelp,'助手逐首填写标题、简介、标签、游戏分区和创作声明。默认由你选封面并手动发布。可在「设置 → B 站投稿」更改。',switchHelp],
- queue:['上传队列','「只看队列」显示排队、需要检查和待选封面的成片。「继续这条」只发当前一条。「继续队列」会跳过结果不明和需要单独重传的稿件。','扫码确认后会自动继续。等待时可点「暂停等待」，上传时可选「本条后暂停」。进度到 100% 后还要等 B 站确认完成。',switchHelp,pageLimitHelp,'如果资料没填好，请保留投稿页，点该条的「补填信息」恢复预设标签并补填资料。已自行修改的稿件可点「只读复核」。两项都不会重传视频。','「已处理」只结束这条本地待办。确认创作中心没有重复稿件后，才使用「允许重传」并单独点上传。'],
- results:['已导出的视频','点「打开成片目录」查看 MP4 和同名的投稿信息文件。「首尾预览」可以查看进场黑屏、结算和最后一帧。','显示的谱面和灯色来自实际结算。例如 SPL 表示单人 LEGGENDARIA，HC 是白灯，EXC 是闪灯，FC 是全连。','不符合条件或不能安全出片的结果不会要求逐首确认。想知道具体原因，展开底部的跳过记录。'],
- uploadSelected:['手动批量上传','勾选成片，点「上传所选」，核对文件列表和发布方式后确认。默认由你逐首选封面并手动发布。','「全选」会勾选当前筛选下所有页中尚未发送的成片。翻页保留勾选，切换「只看队列」或「显示全部」会清除勾选。',samePageHelp,switchHelp,pageLimitHelp,'上传结果不明时，请先核对原投稿页和创作中心。确认没有重复稿件、处理完同页所有稿件后再关闭窗口。点该条的「允许重传」，再单独点「上传」。全选不会勾选已允许重传的成片。'],
- clear:['清空列表','只从界面移除已结束的记录。不会删除源录像、成片、投稿信息、灯表或每日统计，也不会取消登录。','进行中的任务、未完成的上传和待选封面的稿件受到保护。处理完原稿件后可点「已处理」再清空。'],
+ upload:['扫码登录与自动上传','点「扫码登录 B 站」，用哔哩哔哩 App 在官方页面扫码并在手机上确认。上传时提示登录，在当前窗口扫码后会自动继续。','「离线剪辑」和「开练」分别记住开关，重启后也有效。只上传新剪出的 22–34 代单曲和合格段位。清除助手登录会同时关闭两个开关。旧成片可在「成片」中点「上传所选」。',samePageHelp,'默认由你选封面并手动发布。若开关旁显示「上传并自动发布」，本批核对成功后会直接提交。可在「设置 → B 站投稿」更改。',switchHelp],
+ queue:['上传队列','「只看队列」显示排队、需要检查和待选封面的成片。「继续这条」只发当前一条。「继续队列」会跳过结果不明和需要单独重传的稿件。','扫码确认后会自动继续。等待时可点「暂停等待」，上传时可选「本条后暂停」。进度到 100% 后还要等 B 站确认完成。',switchHelp,pageLimitHelp,'如果资料没填好，请保留投稿页，点该条的「补填信息」恢复预设标签并补填资料。已自行修改的稿件可点「只读复核」。两项都不会重传视频。','手动发布后，在「成片」点「已手动发布」，取消勾选还没发布的歌曲再确认。点提示中的「撤销」可立即恢复本批待办。之后也可用「撤销标记」逐条选回。两项仅更新本机记录，不会操作 B 站或原录像。','「已处理」只结束这条本地待办。确认创作中心没有重复稿件后，才使用「允许重传」并单独点上传。'],
+ results:['已导出的视频','「未发布」显示还没有发布确认的成片，左侧数字与这里一致。手动标记和 B 站确认提交成功的稿件会自动移到「已发布」。平台审核进度请到创作中心查看。','「已处理」只表示结束本地待办。仅上传完成、结果待确认的稿件仍在「未发布」。「全部」可查看两个分类。','点「打开成片目录」查看 MP4 和同名的投稿信息文件。「首尾预览」可以查看进场黑屏、结算和最后一帧。','显示的谱面和灯色来自实际结算。例如 SPL 表示单人 LEGGENDARIA，HC 是白灯，EXC 是闪灯，FC 是全连。','展开底部的「查看跳过记录」，点某首歌右侧的「单独导出」。需要保留原录像。单独导出不会更新灯表、自动上传或回收原片。'],
+ uploadSelected:['手动批量上传','勾选成片，点「上传所选」，核对文件列表和发布方式后确认。默认由你逐首选封面并手动发布。','「全选」会勾选当前筛选下所有页中尚未发送的成片。翻页保留勾选，切换发布分类或进出「只看队列」会清除勾选。',samePageHelp,switchHelp,pageLimitHelp,'上传结果不明时，请先核对原投稿页和创作中心。确认没有重复稿件、处理完同页所有稿件后再关闭窗口。点该条的「允许重传」，再单独点「上传」。全选不会勾选已允许重传的成片。'],
+ clear:['清空列表','只隐藏当前分类各页中已结束的记录。「未发布」与「全部」也会隐藏跳过记录。不会删除源录像、成片、投稿信息、灯表或每日统计，也不会取消登录。','在列表下方点「找回记录」可以恢复已隐藏的成片。进行中的任务、未完成的上传和待选封面的稿件仍会保留。'],
+ fileRecovery:['检查与找回成片','「找回记录」只恢复已隐藏的成片行，保留原投稿状态。「检查成片文件」会核对列表里的视频，标出缺失或变化的文件。','原录像还在时，可在提示旁或「首尾预览」中补剪，也能重新选择音轨。补剪只另存本地文件，不会重复上传。','默认选第一音轨。抽查没有声音的成片会暂停自动上传，保留原录像。有声音不代表一定录到了游戏，请先在 OBS 中确认。'],
  manualCatalog:['手工补录曲库','用竖线或制表符分隔。谱面可填 SPB、SPN、SPH、SPA、SPL、DPN、DPH、DPA、DPL。等级填 1 到 12，音符数取结算页的 NOTES。','曲师和平台可省略。平台支持 34、INF、34+INF。同名歌曲请补上曲师。每次最多 1000 行。','有错行时整批暂不保存。改好再试，重复内容不会产生第二份。补录仅保存在本机，不会上传给更新网站。'],
  library:['曲库与灯表','曲库用歌名、谱面和音符数匹配成绩。INF 指 INFINITAS 曲库，收录曲目不代表已适配该版本的录像。','检查更新会并行读取 Tachi、TexTage 和 IIDX.directory。有一个来源可用就能同步，只补充数据，保留已有谱面和灯表。缺歌时可在设置的常规与高级中手工补录。','灯表记录不同谱面在本机的最高灯色。助手会直接读取 CLEAR TYPE 的历史灯与本次结果，无需手动填灯。'],
  search:['筛选歌曲','用曲名、别名或曲师关键词查找，可同时筛选平台、谱面和灯色。','INF 指 INFINITAS。本版已收录曲目信息，尚未适配 INF 录像。','「INF」包含两边都有的歌。「仅 INF 收录」表示整首歌在 34 代曲库里都没有。选择「有灯记录」只看本机记过灯的谱面。','SP 用一侧键盘，DP 由一人操作两侧键盘。B、N、H、A、L 分别对应 BEGINNER、NORMAL、HYPER、ANOTHER、LEGGENDARIA。'],
@@ -1466,7 +1692,7 @@ const tips={
  posting:['自定义投稿简介','设备和手法会写入新成片的投稿信息。上传该成片时，助手将它们与曲名、谱面和成绩一起填入简介。','两项各最多 60 字。想省略其中一项，清空它再点「保存」即可。','只对保存后新剪出的成片生效。以前的成片、待上传的稿件、已上传的草稿和发布过的视频都会保持原样。'],
  account:['本机 B 站登录','助手使用独立窗口连接 B 站官方页面，不读取平时浏览器中的账户。','更换账号前，请先保存稿件、关闭助手内的 B 站窗口，再清除助手登录。重新登录后，记得核对自己的投稿合集。'],
  data:['数据保存在哪里？','打开数据目录后，clips 存放成片和投稿信息，practice.json 保存灯表和任务，daily.csv 保存每日统计。','想备份时先退出助手，再复制整个数据目录。助手运行时请勿移动或编辑内部文件。'],
- calibrate:['画面标注有什么用？','内置识别适配 22–34 代的 16:9 完整画面，标注以 34 代为基准。正常识别时不用设置。更换皮肤、移动轨道或裁切画面后，如果频繁漏掉结算、灯色或曲名，可以试着重新标注。','加载完整录像，取清晰稳定的一帧，选择要识别的内容，在图上拖框并保存。先重标出现问题的区域即可。','新标注从下一次分析起生效，用于新版式的成绩识别。22–29 代、完整单曲和段位仍用内置规则。原录像和曲库不变，效果变差时可以恢复默认标注。','使用其他版本的 IIDX 时，也可以尝试自行标注画面进行适配，但不保证识别及剪辑效果。'],
+ calibrate:['画面标注有什么用？','内置识别适配 22–34 代的 16:9 完整画面，标注以 34 代为基准。正常识别时不用设置。更换皮肤、移动轨道或裁切画面后，如果频繁漏掉结算、灯色或曲名，可以试着重新标注。','加载完整录像，取清晰稳定的一帧，选择要识别的内容，在图上拖框并保存。先重标出现问题的区域即可。','新标注从下一次分析起生效，用于新版式的成绩识别。22–29 代和段位仍用内置规则。原录像和曲库不变，效果变差时可以恢复默认标注。','使用其他版本的 IIDX 时，也可以尝试自行标注画面进行适配，但不保证识别及剪辑效果。'],
  frame:['选择标注画面','选择或粘贴一段原始录像，点击「加载录像」。拖动时间条或输入秒数，再点「取帧」。','标注游戏画面时选固定轨道。标注结算时，请等动画结束，确保歌名、谱面和灯色清晰可见。'],
  selection:['框选与保存','先选择要标注的项目。按住鼠标左键拖出一个刚好包住目标的框，再点「保存选区」。每次可更新一个区域。','定位游戏和结算时选固定文字或图案。灯色请包含完整前缀，左侧是历史灯，右侧是本次结果。','曲名、曲师分别框住完整一行，给长歌名留足宽度。物量只框数字，避开 NOTES 字样。','移除只影响当前项目。恢复默认会重置所有自定义区域。'],
  logs:['运行日志','出现识别、导出或上传失败时，可在这里查看本次启动后的最新操作。','日志可能包含本机路径和歌名。对外分享截图前，请遮住个人信息。']
@@ -1498,6 +1724,7 @@ function prefTab(name){
   $('settings'+key).setAttribute('aria-selected',String(on));
   $('settings'+key).tabIndex=on?0:-1;show('prefs'+key,on);
  }
+ renderDraftNotice();
 }
 for(const key of prefParts){
  click('settings'+key,()=>prefTab(key));
@@ -1521,11 +1748,10 @@ const basePublish={autoPublish:false,cover:'recommend',folder:'',join:false,grou
 const filterLamps=[3,2,1,-2,-3,-4],lampWords=['FC','闪灯','白灯','蓝灯','绿灯','紫灯'],gradeWords=['AAA','AA','A'];
 let playerDirty=false,publishDirty=false,writingPrefs=false,playerLoaded='',publishLoaded='';
 function playerInput(){
- return {...(val('captureMode')==='all'?{capture:'all'}:{}),mode:$('modeDP').checked?'DP':'SP',side:$('side2P').checked?'2P':'1P',levels:allLevels.filter(n=>$('level'+n).checked),
+ return {mode:$('modeDP').checked?'DP':'SP',side:$('side2P').checked?'2P':'1P',levels:allLevels.filter(n=>$('level'+n).checked),
  minLamp:+val('minLamp'),minGrade:val('minGrade'),upgrade:$('upgrade').checked,record:$('recordScore').checked};
 }
 function criteria(p){
- if(p.capture==='all')return '22–34 代 · 全部完整单曲';
  const grade=p.minGrade==='AAA'?'仅 AAA':p.minGrade?p.minGrade+' 及以上':'评分不限';
  const levels=p.levels.length===12?'全部等级':p.levels.length?p.levels.join('、')+' 级':'未选等级';
  const lamp=p.minLamp===3?'仅 FC':lampWords[filterLamps.indexOf(p.minLamp)]+'及以上';
@@ -1535,14 +1761,12 @@ function repeats(p){
  return [p.upgrade?'白灯及以上升灯':'',p.record?'AAA 刷分':''].filter(Boolean).join('或');
 }
 function playerForm(){
- const p=playerInput(),all=p.capture==='all',valid=p.levels.length>0;
- show('scoreModes',!all);show('scoreThreshold',!all);
- set('captureHint',all?'仅剪完整单曲，不记录成绩。段位仍需合格。':'22–34 代共用下方条件。段位合格后整场剪辑（试用）。');
+ const p=playerInput(),valid=p.levels.length>0;
  show('sideChoice',p.mode==='SP');set('levelCount','已选 '+p.levels.length+' 项');
  show('levelsError',!valid);set('lampIncludes','包含 '+lampWords.slice(0,filterLamps.indexOf(p.minLamp)+1).join('、'));
  set('gradeIncludes',p.minGrade?'包含 '+gradeWords.slice(0,gradeWords.indexOf(p.minGrade)+1).join('、'):'包含所有评分');
  set('playerSummary',criteria(p));
- set('playerNote',(playerDirty?'尚未保存 · ':'')+(all?'各代完整单曲均可自动上传，不写入灯表。':'首次出片也需升灯或升分。'+(repeats(p)?repeats(p)+'时再剪。':'已有成片不再剪。')));
+ set('playerNote',(playerDirty?'尚未保存 · ':'')+(repeats(p)?'已有成片时，'+repeats(p)+'才再剪。':'已有成片不再剪。'));
  $('savePlayer').disabled=!latest||!valid||writingPrefs;
 }
 function tagList(text){
@@ -1623,28 +1847,40 @@ function routingError(p){
  return '';
 }
 function uploadPrefs(r){
- return !r.phase&&!r.bili?.allowResend?latest.publish||basePublish:r.publishBatch&&r.publish?r.publish:basePublish;
+ const saved=!r.phase&&!r.bili?.allowResend?latest.publish||basePublish:r.publishBatch&&r.publish?r.publish:basePublish;
+ return r.audioWarning?{...saved,autoPublish:false}:saved;
 }
-function publishingText(p=basePublish,row){
- const how=p.autoPublish?'自动发布 · '+(p.cover==='local'?'本地图片':'推荐封面'):'仅上传视频，由你发布';
- if(!p.join)return how+' · 不加入合集';
- if(p.groupMode==='level'&&!row)return how+' · 按等级分合集（'+p.groupRules.length+' 条规则）'+(p.quiet?' · 不推送':'');
+function groupSummary(p,row){
+ if(!p.join)return '不加入合集';
+ if(p.groupMode==='level'&&!row)return '按等级分合集（'+p.groupRules.length+' 条规则）'+(p.quiet?' · 不推送':'');
  const value=row?.level;
  const level=typeof value==='string'&&/^(?:[1-9]|1[0-2])$/.test(value)?Number(value):value;
  const match=p.groupMode==='level'&&row&&!row.dan&&!row.course?p.groupRules.find(rule=>rule.level===level):null;
  const name=row?.meta?.group??match?.group??p.group;
- return how+' · '+(name?'合集「'+name+'」'+(p.quiet?' · 禁止更新推送':''):'不加入合集');
+ return name?'合集「'+name+'」'+(p.quiet?' · 禁止更新推送':''):'不加入合集';
+}
+function publishingText(p=basePublish,row,held=false){
+ const how=p.autoPublish?(held?'需手动核对':'自动发布')+' · '+(p.cover==='local'?'本地图片':'推荐封面'):'仅上传视频，由你发布';
+ return how+' · '+groupSummary(p,row);
 }
 function uploadPlan(rows){
- const ids=[],counts=new Map(),items=[];
+ // A new set gets one fresh batch id. Existing queue entries keep the id
+ // assigned when they were first queued. DeliveryQueue.submit requires a
+ // single, fully automatic batch. The backend still verifies every saved id.
+ const direct=rows.filter(r=>uploadPrefs(r).autoPublish),ids=direct.map(r=>r.id);
+ const batches=new Set(direct.map(r=>!r.phase&&!r.bili?.allowResend?null:r.publishBatch));
+ const mixedModes=ids.length>0&&ids.length!==rows.length;
+ const held=mixedModes||batches.size>1;
+ const reason=held?(mixedModes?'混选了手动和自动投稿。':'选中了不同批次的自动投稿。')+
+  '本次只上传，不会自动提交。请在原投稿页逐条核对并手动发布。要自动发布，请按原批次分开选择。':'';
+ const counts=new Map(),items=[];
  for(const r of rows){
-  const pref=uploadPrefs(r),label=publishingText(pref,r);
-  if(pref.autoPublish)ids.push(r.id);
+  const pref=uploadPrefs(r),label=publishingText(pref,r,held);
   counts.set(label,(counts.get(label)||0)+1);
   items.push({file:filename(r.out),label});
  }
  const mixed=counts.size>1;
- return {count:ids.length,params:ids.length?{publishIds:ids}:{},
+ return {count:ids.length,held,reason,params:ids.length?{publishIds:ids}:{},
   text:[...counts].map(([mode,n])=>n+' 条 · '+mode).join('\n'),
   files:items.map(x=>mixed?x.file+' · '+x.label:x.file)};
 }
@@ -1652,8 +1888,9 @@ async function resumeUploads(rows,single=false){
  if(!rows.length||busy())return;
  const plan=uploadPlan(rows);
  if(plan.count){
-  const msg='将沿用排队时保存的设置，其中 '+plan.count+' 条可能直接发布到 B 站。请逐条确认。\n\n'+plan.text;
-  if(!await ask('继续上传并自动发布？',msg,'确认继续并发布',plan.files))return;
+  const msg=(plan.reason||'将沿用排队时保存的设置，其中 '+plan.count+' 条可能直接发布到 B 站。请逐条确认。')+'\n\n'+plan.text;
+  if(!await ask(plan.held?'继续上传 '+rows.length+' 条，手动发布？':'继续上传并自动发布？',msg,
+     plan.held?'确认仅上传':'确认继续并发布',plan.files))return;
  }
  return action(single?'resumeOne':'resume',{...(single?{id:rows[0].id}:{}),...plan.params});
 }
@@ -1716,23 +1953,27 @@ $('retentionMode').onchange=()=>{
  retentionDirty=val('retentionMode')!==(latest?.retention||'keep');
  renderRetention(latest||{});
 };
-click('saveRetention',async()=>{
+async function saveRetention(silent=false){
  if(retentionSaving||!retentionDirty)return;
- retentionSaving=true;renderRetention(latest);
+ const value=val('retentionMode');
+ retentionSaving=true;renderRetention(latest);lockControls();
  try{
-  await api('saveRetention',{retention:val('retentionMode')});
-  retentionDirty=false;await refresh();flash('已保存，从下次开练生效。');
- }finally{retentionSaving=false;renderRetention(latest)}
-});
+  await api('saveRetention',{retention:value});
+  await refresh();
+  if(latest.retention!==value)throw Error('未能确认原录像设置已保存，请重试。');
+  retentionDirty=false;
+  if(!silent)flash('已保存，从下次开练生效。');
+ }finally{retentionSaving=false;renderRetention(latest);renderDraftNotice();lockControls()}
+}
+click('saveRetention',()=>saveRetention());
 function renderPreferences(v){
  renderRetention(v);
- set('currentVersion',v.version?'IIDX 白灯录像助手  '+v.version:'IIDX 白灯录像助手');
+ set('currentVersion',v.version?'IIDX录像助手  '+v.version:'IIDX录像助手');
  const p=v.player||basePlayer,u=v.publish||basePublish;
  show('settingsPublish',!v.noUpload);
  if(v.noUpload&&!$('prefsPublish').hidden)prefTab('Player');
  const playerKey=JSON.stringify(p),publishKey=JSON.stringify(u);
  if(!playerDirty&&playerLoaded!==playerKey){
-  $('captureMode').value=p.capture||'auto';
   $('mode'+p.mode).checked=true;$('side'+p.side).checked=true;
   for(const n of allLevels)$('level'+n).checked=p.levels.includes(n);
   $('minLamp').value=String(p.minLamp);$('minGrade').value=p.minGrade;
@@ -1746,31 +1987,108 @@ function renderPreferences(v){
  }
  $('refreshGroups').disabled=!!v.busy||!!v.owner;
  const current=v.activeSettings?.player||p;
- set('scanScope',current.capture==='all'?'离线导入始终保留原录像。完整单曲可自动上传，不写入灯表。':'离线导入始终保留原录像。22–34 代按成绩筛选，段位合格后整场出片。');
- for(const id of ['offlineSummary','recordSummary'])set(id,criteria(current));
+ set('scanScope','离线导入始终保留原录像。段位合格后整场出片。');
+ const summary='按成绩筛选 · '+criteria(current)+' · 首次也须升灯或刷新最高 EX SCORE';
+ for(const id of ['offlineSummary','recordSummary'])set(id,summary);
+ renderDraftNotice();
+}
+function samePrefs(a,b){
+ return !!a&&!!b&&[...new Set([...Object.keys(a),...Object.keys(b)])].every(k=>JSON.stringify(a[k])===JSON.stringify(b[k]));
 }
 $('prefsPlayer').addEventListener('input',()=>{
- if(val('captureMode')==='all'&&!playerInput().levels.length){
-  for(const n of latest?.player?.levels||[12,11])$('level'+n).checked=true;
- }
- playerDirty=true;playerForm();
+ playerDirty=!samePrefs(playerInput(),latest?.player||basePlayer);playerForm();
 });
-$('prefsPublish').addEventListener('input',()=>{publishDirty=true;publishForm()});
-async function savePreferences(name){
+$('prefsPublish').addEventListener('input',()=>{publishDirty=!samePrefs(publishInput(),latest?.publish||basePublish);publishForm()});
+function autoPublishScope(next,upload=latest?.uploadDefaults){
+ if(!next?.autoPublish||latest?.publish?.autoPublish)return '';
+ return [upload?.offline===true?'离线剪辑':'',upload?.record===true?'开练':''].filter(Boolean).join('、');
+}
+async function savePreferences(name,approvedSource=null,approvedUploads=null){
  if(writingPrefs)return;
  const isPlayer=name==='Player',value=isPlayer?playerInput():publishInput();
+ const confirmUploads=approvedUploads||{...latest?.uploadDefaults};
+ const scope=!isPlayer&&autoPublishScope(value,confirmUploads);
+ if(scope&&approvedSource===null&&!await ask('同时启用自动发布？',
+  '「'+scope+'」已开启自动上传。保存后，从下一次任务起，这些页面的新成片会在上传并核对后直接提交到 B 站。','确认启用'))return;
  const panel=$('prefs'+name);
- writingPrefs=true;panel.inert=true;playerForm();publishForm();error('');
+ writingPrefs=true;panel.inert=true;playerForm();publishForm();lockControls();error('');
  try{
   const key=name.toLowerCase();
-  await api('save'+name,{[key]:value});
-  if(isPlayer){playerDirty=false;playerLoaded=''}else{publishDirty=false;publishLoaded=''}
+  const saved=await api('save'+name,{[key]:value,...(scope?{confirmUploads}:{})});
   await refresh();
-  flash((isPlayer?'玩家信息':'投稿设置')+'已保存'+(busy()?'，下一批生效。':'。'));
- }finally{writingPrefs=false;panel.inert=false;playerForm();publishForm()}
+  if(!samePrefs(latest[key],saved||value))throw Error('未能确认设置已保存，请重试。');
+  if(isPlayer){playerDirty=false;playerLoaded=''}else{publishDirty=false;publishLoaded=''}
+  renderPreferences(latest);
+  if(approvedSource===null)flash((isPlayer?'玩家信息':'投稿设置')+'已保存'+(busy()?'，下一批生效。':'。'));
+ }finally{writingPrefs=false;panel.inert=false;playerForm();publishForm();lockControls()}
 }
 click('savePlayer',()=>savePreferences('Player'));
 click('savePublish',()=>savePreferences('Publish'));
+
+const draftNames={Player:'单曲剪辑',Publish:'B 站投稿',General:'原录像保留方式'};
+function draftSections(){
+ return [playerDirty&&'Player',publishDirty&&!latest?.noUpload&&'Publish',retentionDirty&&'General'].filter(Boolean);
+}
+function renderDraftNotice(){
+ const sections=draftSections().filter(key=>tab!==SETTINGS||$('prefs'+key).hidden);
+ show('draftNotice',!!sections.length);
+ set('draftText',sections.map(k=>draftNames[k]).join('、')+'尚未保存');
+ $('editDraft').dataset.part=sections[0]||'';
+}
+function editDraft(part){
+ navigate(SETTINGS);prefTab(part);$('settings'+part).focus();
+}
+click('editDraft',()=>editDraft($('editDraft').dataset.part));
+click('draftCancel',()=>$('draftDialog').close());
+click('draftEdit',()=>$('draftDialog').close('edit'));
+click('draftSave',()=>$('draftDialog').close('save'));
+async function prepareTask(source,upload,soundOnly=false){
+ if(busy()||writingPrefs||retentionSaving||tab!==source)return false;
+ const relevant=()=>draftSections().filter(k=>k==='Player'?source!==CLIPS:k==='General'?source===RECORD:upload);
+ const parts=relevant();
+ if(!parts.length)return true;
+ const invalid=parts.find(k=>k==='Player'&&$('savePlayer').disabled||k==='Publish'&&$('savePublish').disabled);
+ if(invalid){
+  editDraft(invalid);
+  error(invalid==='Player'?'请至少选择一个谱面等级。':$('publishNote').textContent);
+  return false;
+ }
+ const dialog=$('draftDialog'),publish=latest.publish||basePublish;
+ const next=parts.includes('Publish')?publishInput():publish;
+ const approvedUploads={...latest.uploadDefaults},scope=autoPublishScope(next,approvedUploads);
+ const lines=[];
+ if(parts.includes('Player'))lines.push('剪辑　'+criteria(latest.player||basePlayer)+' → '+criteria(playerInput()));
+ if(parts.includes('Publish'))lines.push((soundOnly?'今后其他任务':'投稿')+'　'+publishingText(publish)+' → '+publishingText(next));
+ if(scope)lines.push('「'+scope+'」已开启自动上传，保存后新成片将自动发布。');
+ if(parts.includes('General'))lines.push('原片　'+retentionLabels[latest.retention||'keep']+' → '+retentionLabels[val('retentionMode')]);
+ const command=source===OFFLINE?'分析':source===RECORD?'录制':'核对成片';
+ const direct=upload&&next.autoPublish&&source!==CLIPS;
+ set('draftTitle',soundOnly?'保存设置并核对声音？':'保存设置并'+command+(direct?'，随后自动发布':'')+'？');
+ lines.push(soundOnly?'这条成片声音待查，仅上传并填写信息，不会自动发布。':
+  source===CLIPS?'新成片采用保存后的设置，已排队稿件沿用原设置。':
+  !upload?'本批仅保存在本机。':direct?'本批成片上传并核对后会自动发布。':'本批自动上传，由你手动发布。');
+ set('draftSummary',lines.join('\n\n'));set('draftSave',soundOnly?'保存并核对声音':'保存并'+command);
+ dialog.returnValue='';
+ const answer=await new Promise(resolve=>{
+  dialog.addEventListener('close',()=>resolve(dialog.returnValue),{once:true});
+  dialog.showModal();$('draftSummary').scrollTop=0;
+ });
+ if(answer==='edit')editDraft(parts[0]);
+ if(answer!=='save'||busy()||tab!==source)return false;
+ for(const part of parts){
+  try{
+   if(part==='General')await saveRetention(true);
+   else await savePreferences(part,source,approvedUploads);
+  }catch(e){
+   editDraft(part);throw Error('未启动任务。'+e.message);
+  }
+  if(tab!==source||busy())return false;
+ }
+ if(relevant().length||source!==CLIPS&&auto(source)!==upload||upload&&!!latest.publish?.autoPublish!==!!next.autoPublish){
+  flash('设置发生变化，请重新核对。本次未启动任务。');return false;
+ }
+ return true;
+}
 click('pickCoverFolder',async()=>{
  if(!native){$('coverFolder').focus();flash('请在此处粘贴图片文件夹的完整路径。');return}
  const path=await api('pickFolder');if(path){$('coverFolder').value=path;publishDirty=true;publishForm()}
@@ -1789,6 +2107,7 @@ $('joinGroup').addEventListener('change',()=>{
 
 function navigate(index){
  if(!pages[index])return;
+ if(index===CLIPS&&tab!==CLIPS)resetClipScope('pending');
  show('toast',false);tab=index;
  pages.forEach((s,i)=>{
   s.hidden=i!==index;
@@ -1798,6 +2117,7 @@ function navigate(index){
  if(postSlots[index])$(postSlots[index]).append($('postPanel'));
  show('postPanel',!!postSlots[index]&&!!latest);
  show('resultsPostCard',index===CLIPS&&!latest?.noUpload);
+ renderDraftNotice();
  if(latest)renderDelivery(latest);
  if(index===CLIPS)renderClips(true);
  if(index===CATALOG){renderLibrary();fetchCatalog().catch(error)}
@@ -1908,14 +2228,23 @@ click('dayBtn',()=>toggleDay($('day').hidden));
 click('resetDay',()=>{$('day').value='';toggleDay(false)});
 $('day').onchange=()=>toggleDay(false);
 
-let uploadBatchActive=false;
+// Remember each source independently. A temporary pause (for example an OBS
+// split) affects only this session, never the next session's saved choice.
+const uploadKey=source=>source===OFFLINE?'offline':'record';
+let uploadSource=null,savingUpload=null;
 const checkedClips=new Set();
 let selectableClips=new Map();
-const auto=()=>!!latest&&!latest.noUpload&&$('auto').checked;
+function auto(source=tab,v=latest){
+ if(!v||v.noUpload||![OFFLINE,RECORD].includes(source))return false;
+ if(v.owner&&source===RECORD)return !v.recording?.split&&!!v.uploadOnExit;
+ if(v.progress?.status==='running'&&source===originTab)return v.progress.upload??uploadSource===source;
+ if(savingUpload?.source===source)return savingUpload.enabled;
+ return v.uploadDefaults?.[uploadKey(source)]===true;
+}
 const checkingOriginal=v=>v?.busy==='复核原投稿页'||v?.busy==='补填原稿件信息';
 const hasOpenDraft=(v,phase)=>v?.rows?.some(r=>r.pageOpen&&!r.uploadIdConflict&&r.phase===phase);
 function lockControls(){
- const lock=!latest||busy(),recording=!!latest?.owner;
+ const lock=!latest||busy()||writingPrefs||retentionSaving,recording=!!latest?.owner;
  for(const id of ['pickFiles','clearFiles','addFiles','files','manualFiles','editFiles','doneEdit','scan','day','dayBtn','resetDay',
   'pw','exe','begin','obsCheck','obsRemember','obsChange','obsClear','obsLaunch','auto','login','forget','settingsLogin','update','pickOne','load','show','del','resetAreas','type','file','seek','sec']){
   $(id).disabled=lock;
@@ -1934,10 +2263,19 @@ function lockControls(){
  $('mark').disabled=lock||!selection||!activeFrame;
  for(const b of $('fileList').querySelectorAll('button'))b.disabled=lock||b.dataset.fixed==='true';
  for(const b of $('results').querySelectorAll('[data-change]'))b.disabled=lock;
- const clearable=!!latest?.rows?.some(r=>r.clearable);
+ for(const b of $('skipped').querySelectorAll('[data-export-skip]')){
+  const running=latest?.exporting?.id===b.dataset.exportSkip;
+  b.disabled=lock||!!latest?.delivery?.active;
+  const label=running?'导出中 '+latest.exporting.percent+'%':'单独导出';
+  if(b.lastElementChild.textContent!==label)b.lastElementChild.textContent=label;
+ }
+ for(const id of ['auditClips','restoreClips','previewRepair','repairConfirm'])$(id).disabled=lock;
+ const clearable=!!latest?.rows?.some(r=>r.clearable&&inClipScope(r));
  $('clearResults').disabled=lock||!clearable||queueOnly;
- $('clearResults').title=lock?'请等待当前任务结束':queueOnly?'点「显示全部」后再清空列表':clearable?'移除已结束的记录，保留所有文件':latest?.rows?.length?'当前只有未处理完的稿件，暂时无法清空。':'暂无可清空的记录';
+ $('clearResults').title=lock?'请等待当前任务结束':queueOnly?'退出「只看队列」后再清空列表':clearable?'只清空「'+clipScopeNames[clipScope]+'」中的已结束记录，保留所有文件':'当前没有可清空的记录';
  const u=latest?.delivery||{},review=u.review??Math.max(0,(u.check||0)-(u.uncertain||0));
+ for(const id of ['markPublished','undoPublished','toastUndo'])$(id).disabled=lock||!!u.active||!!latest?.noUpload;
+ if($('publicationDialog').open)syncPublication();
  if(u.activePhase==='login'&&u.active)for(const id of ['login','settingsLogin'])$(id).disabled=working;
  // Focusing another row now switches the selected draft in a shared page.
  // Keep the current upload and its QR prompt accessible without switching.
@@ -1965,7 +2303,9 @@ async function action(op,params={}){
  working=true;show('toast',false);error('');lastNotice='';lockControls();
  try{
   const result=await api(op,params);
-  if((op==='scan'||op==='begin')&&params.upload)uploadBatchActive=true;
+  if(op==='scan'||op==='begin'){
+   uploadSource=params.upload?(op==='scan'?OFFLINE:RECORD):null;
+  }
   if(op==='update')catalogDirty=true;
   await refresh();return result;
  }finally{working=false;lockControls()}
@@ -1984,7 +2324,32 @@ function reasons(box,rows){
   const title=r.title&&!r.title.includes('\uFFFD')?r.title:'';
   const by=element('span','by',[filename(r.file),stamp(r.at),title].filter(Boolean).join(' · '));
   by.title=r.file||'';
-  item.append(by,element('p','',r.reason||'未满足导出条件'));box.append(item);
+  const why=element('p','',r.reason||'未满足导出条件');
+  if(r.estimatedRange&&!r.exportProblem)why.append(element('small','warn',' · 起止为估算'));
+  item.append(by,why);
+  if(box.id==='skipped'){
+   if(r.exportProblem||!r.id)item.append(element('span','unavailable',r.exportProblem||'记录缺失'));
+   else{
+    const b=button(item,'',async()=>{
+     if(busy()||latest?.delivery?.active)return;
+     const request={id:r.id,confirm:true};
+     if(r.estimatedRange){
+      if(!await ask('按估算范围导出？','未能精确定位进场或结算转场，片头或片尾可能不完整。只保存到本机，不自动上传。','单独导出',
+       [title||filename(r.file),stamp(r.start)+' 至 '+stamp(r.end)]))return;
+      request.confirmEstimated=true;
+     }
+     const current=latest.rows.find(x=>x.id===r.id);
+     if(!current||current.out||current.exportProblem||current.f!==r.file||current.at!==r.at||current.start!==r.start||
+       current.end!==r.end||current.estimatedRange!==r.estimatedRange||busy()||latest?.delivery?.active)
+      throw Error('记录已变化，请重新选择要导出的单曲');
+     await action('exportSkipped',request);
+    },'s solo','cut');
+    b.append(element('span','','单独导出'));
+    b.dataset.exportSkip=r.id;b.title='仅保存这条单曲 · '+stamp(r.start)+' 至 '+stamp(r.end);
+    b.setAttribute('aria-label','单独导出 '+(title||filename(r.file))+' '+stamp(r.at));
+   }
+  }
+  box.append(item);
  }
 }
 function drawProgress(p){
@@ -2013,7 +2378,7 @@ function drawProgress(p){
  const delivered=delivery?[
   delivery.ready?'待手动发布 '+delivery.ready+' 条':'',delivery.submitted?'已提交 '+delivery.submitted+' 条':'',delivery.check?'待检查 '+delivery.check+' 条':'',
   delivery.waiting?'待上传 '+delivery.waiting+' 条':'',delivery.duplicate?'跳过疑似重复 '+delivery.duplicate+' 条':'',
-  delivery.handled?'已手动处理 '+delivery.handled+' 条':''
+  delivery.manualPublished?'已手动发布 '+delivery.manualPublished+' 条':'',delivery.handled?'已手动处理 '+delivery.handled+' 条':''
  ].filter(Boolean).join(' · '):'';
  const note=run?p.message||'':p.status==='cancelled'?'已保留导出完成的视频。':
   noResults?p.details?.[0]?.reason||'未识别到结算画面，请检查录像是否完整。':
@@ -2027,7 +2392,12 @@ function drawProgress(p){
  const counts='导出 '+(p.exported||0)+' 条　跳过 '+(p.skipped||0)+' 条　失败 '+(p.failed||0)+' 条';
  set('progressSummary',counts+(delivered&&!run?'　'+delivered:''));
  show('progressActions',!run||p.exported>0||p.skipped>0||p.failed>0);
- show('viewClips',!run&&p.exported>0);
+ const holds=[p.audioHeld?p.audioHeld+' 条声音待检查，已暂停这些成片的自动上传':'',
+  p.mediaIssues?p.mediaIssues+' 条文件缺失或变化，可核对后补剪':'',
+  p.scoreOffers?p.scoreOffers+' 条旧版成片可按成绩补剪':'',
+  p.hiddenClips?p.hiddenClips+' 条记录已隐藏，可在「成片」找回':''].filter(Boolean).join(' · ');
+ set('clipHolds',holds);show('clipHolds',!!holds);
+ show('viewClips',!run&&(p.exported>0||!!holds));
  const details=p.details||[],key=JSON.stringify(details);
  if(key!==progressKey){reasons($('progressReasons'),details);progressKey=key}
  set('detailsTitle',(noResults?'查看录像详情':'查看跳过和失败原因')+'（'+details.length+'）');show('progressDetails',!!details.length);
@@ -2047,9 +2417,11 @@ click('scan',async()=>{
   else{error('请先选择录像或粘贴录像完整路径。');$('files').focus()}
   return;
  }
+ const upload=auto(OFFLINE);
+ if(!await prepareTask(OFFLINE,upload))return;
  assignFiles(input);toggleDay(false);awaitingScan=true;
  startProgress(OFFLINE);
- try{await action('scan',{files:files(),date:val('day'),upload:auto()})}
+ try{await action('scan',{files:files(),date:val('day'),upload,...(upload?{autoPublish:!!latest.publish?.autoPublish}:{})})}
  catch(e){progressHidden=true;drawProgress();throw e}
  finally{awaitingScan=false}
 });
@@ -2137,14 +2509,21 @@ click('obsCheck',async()=>{
 });
 click('begin',async()=>{
  if(busy())return;
+ const upload=auto(RECORD);
+ if(!await prepareTask(RECORD,upload))return;
  const input=obsInput();if(!input)return;
  changingObs=false;obsFeedback();
  progressHidden=true;drawProgress();originTab=RECORD;
  set('recordState','正在连接 OBS…');
- await action('begin',{...input,exe:val('exe').trim(),upload:auto()});
+ await action('begin',{...input,exe:val('exe').trim(),upload,...(upload?{autoPublish:!!latest.publish?.autoPublish}:{})});
 });
 click('end',()=>action('finish',{upload:!!latest?.uploadOnExit}));
-click('importRecording',()=>{
+click('importRecording',async()=>{
+ if(latest?.lastRecording?.split){
+  navigate(OFFLINE);flash('请按录制顺序选择全部分段，留意跨文件的打歌片段。');
+  if(native)await choose(true);
+  return;
+ }
  const f=latest?.lastRecording?.file;
  if(f){assignFiles([...files(),f]);navigate(OFFLINE)}
 });
@@ -2173,26 +2552,39 @@ function renderRecording(v){
  renderObsCredential(v.obsCredential);
  set('obsPort',v.obsPort||4455);
  const rec=v.recording,last=v.lastRecording;
- const item=last?.file&&(v.retentionHistory||[]).find(r=>r.file===last.file);
+ const item=!last?.split&&last?.file&&(v.retentionHistory||[]).find(r=>r.file===last.file);
  const moved=item?.status==='recycled',unknown=item?.status==='unknown';
  const mode=v.activeSettings?.retention||v.retention||'keep';
  const phase=rec?.manual?'请手动结束':rec?.remaining!=null?'等待游戏恢复，'+rec.remaining+' 秒后停录':rec?.seen?'已检测到游戏 · '+rec.exe:'等待游戏启动 · '+rec?.exe;
- const result=last?.error||(last?.total?'本场处理完成 · 导出 '+(last.exported||0)+' 条 · 跳过 '+(last.skipped||0)+' 条'+(last.failed?' · 失败 '+last.failed+' 条':''):
-   last?.file?'本场没有识别到结算，可尝试离线剪辑。':'请在 OBS 选好包含游戏和手元的场景，确认第一音轨有游戏声音。');
+ const result=last?.error||(last?.total?'上场结果 · 导出 '+(last.exported||0)+' 条 · 跳过 '+(last.skipped||0)+' 条'+(last.failed?' · 失败 '+last.failed+' 条':''):
+   last?.file?'上场没有识别到结算，可尝试离线剪辑。':'请在 OBS 选好包含游戏和手元的场景，确认第一音轨有游戏声音。');
  const processing=v.busy&&originTab===RECORD&&(v.progress?.status==='running'||/OBS|录制|停录|录像/.test(v.busy));
  const stopped=!rec&&last?.file&&v.progress?.status==='running';
  set('recordState',processing?(stopped?'录制已结束，正在处理本场录像。':v.busy):rec?'已录制 '+stamp(rec.elapsed)+'　'+phase:result);
  cls('recordState','warning',!processing&&!rec&&(last?.error||last?.file&&!last?.total));
  cls('recordState','live',rec);
- set('recordFile',!rec&&last?.file?(moved?'已回收　':'原录像　')+last.file:'');
- const willUpload=rec?v.uploadOnExit:processing?v.progress?.upload:auto();
- let retentionNote=mode==='keep'?'':retentionLabels[mode];
- if(mode==='afterUpload'&&!willUpload)retentionNote='本场未开启自动上传，将保留原录像。';
- if(!rec&&item)retentionNote=item.reason;
- set('recordRetention',retentionNote);
+ set('recordFile',!rec&&last?.file?(last.split?'末段　':moved?'已回收　':'原录像　')+last.file:'');
+ const inSession=!!(rec||processing);
+ set('lastRetention',!rec&&item?(processing?'处理进度':'上场原片')+' · '+item.reason:'');
+ const willUpload=auto(RECORD,v);
+ const retentionNote=rec?.split?'检测到分段，保留所有文件，停录后请离线导入':mode==='afterUpload'&&!willUpload?'未开启自动上传，将保留原录像':retentionLabels[mode];
+ set('recordRetention',(inSession?'本场':'下场')+' · '+retentionNote);
+ cls('recordRetention','warn',!!rec?.split||mode==='afterExport'||mode==='afterUpload'&&willUpload);
+ set('endLabel',rec?.split?'结束并保留分段':'结束并处理');
+ showRecordEndHint(rec);
  set('recordWarning',last?.warning||'');show('recordWarning',!rec&&!!last?.warning);
- show('importRecording',!rec&&!v.busy&&!moved&&!unknown&&!!last?.file&&(!last.total||!!last.error));
+ set('importRecording',last?.split?'选择全部分段':'转到离线剪辑');
+ show('importRecording',!rec&&!v.busy&&!moved&&!unknown&&!!(last?.file||last?.split)&&(!last.total||!!last.error));
 }
+function showRecordEndHint(rec){
+ const manual=rec?rec.manual:!val('exe').trim();
+ if(rec?.split){
+  set('recordEndHint',manual?'点「结束并保留分段」停录。':'游戏退出满 12 秒后自动停录。');
+  return;
+ }
+ set('recordEndHint',manual?'进程名为空，点「结束并处理」停录并剪辑。':'游戏退出满 12 秒后自动停录并剪辑。');
+}
+$('exe').oninput=()=>showRecordEndHint(latest?.recording);
 
 // Capture defaults only when opening the editor. View refreshes never replace the draft.
 let savingPosting=false;
@@ -2241,7 +2633,7 @@ function renderDelivery(v){
  show('resultsPostCard',enabled&&tab===CLIPS);
  show('postPanel',!!postSlots[tab]);
  show('account',enabled);show('forget',enabled&&v.desktop);show('settingsLogin',enabled);
- if(!enabled){$('auto').checked=false;show('queueBar',false);return}
+ if(!enabled){uploadSource=null;$('auto').checked=false;show('queueBar',false);return}
  show('autoBox',tab!==CLIPS);show('postHeading',tab===CLIPS);
  const auth={unknown:'未检查登录',checking:'正在检查登录',login:'等待手机扫码',ready:'登录已验证'};
  const label=auth[u.auth]||'未检查登录',ready=u.auth==='ready';
@@ -2249,18 +2641,25 @@ function renderDelivery(v){
  set('accountDesc',label+'。'+(v.desktop?'登录状态保存在助手自己的窗口中。':'使用独立的 Edge 窗口登录。'));
  for(const id of ['login','settingsLogin'])set(id,ready?'检查登录':u.auth==='login'?'查看登录窗口':'扫码登录 B 站');
  cls('login','ready',ready);
- if(v.owner){uploadBatchActive=!!v.uploadOnExit;$('auto').checked=uploadBatchActive}
- if(uploadBatchActive&&!v.owner&&!v.busy&&v.progress?.status!=='running'){
-  $('auto').checked=false;uploadBatchActive=false;
- }
+ if(!v.busy&&!v.owner&&v.progress?.status!=='running')uploadSource=null;
+ const current=v.owner?tab===RECORD:v.progress?.status==='running'&&tab===originTab;
+ const armed=auto(tab,v),publish=(current&&v.activeSettings?.publish)||v.publish||basePublish;
+ const direct=armed&&publish.autoPublish;
+ $('auto').checked=armed;
+ const split=tab===RECORD&&v.recording?.split;
+ set('uploadRoute',split?'分段录制，本场不上传':direct?'上传并自动发布':armed?'仅上传，手动发布':publish.autoPublish?'开启后自动发布':'仅本地');
+ cls('uploadRoute','warn',!!publish.autoPublish);show('uploadRoute',tab!==CLIPS);
+ set('scanLabel',direct&&tab===OFFLINE?'剪辑并自动发布':'开始分析');
+ set('beginLabel',direct&&tab===RECORD?'录制后自动发布':'开始整场录制');
  const check=u.check||0,wait=u.waiting||0,out=u.ready||0;
  const canResume=wait&&(v.rows||[]).some(r=>canSelectClip(r)&&['queued','blocked','login'].includes(r.phase));
  const active=u.active?u.activeMessage||v.busy||'正在上传':'',scanning=u.activePhase==='login';
  const full=wait&&v.rows?.some(r=>r.phase==='blocked'&&/上限|已满/.test(r.note||''));
- const hint=scanning?'请在当前投稿窗口扫码，在手机上确认后自动继续。':
+ const hint=split?'停录后选择全部分段离线剪辑。单曲或段位跨文件时，请先合并对应分段。':
+  scanning?'请在当前投稿窗口扫码，在手机上确认后自动继续。':
   u.active?'同一投稿页，每首歌独立一稿。自动填表完成前，请勿切换歌曲或关闭页面。':
   checkingOriginal(v)?'正在处理指定稿件，请勿切换歌曲或关闭投稿页。':
-  u.auth==='login'?'请用哔哩哔哩 App 扫描官方窗口中的二维码，在手机上确认登录。'+(wait?'完成后可单独点「继续这条」。':''):
+  u.auth==='login'?'请用哔哩哔哩 App 扫描官方窗口中的二维码，在手机上确认登录。'+(canResume?'完成后可单独点「继续这条」。':''):
   u.unconfirmed?'请先在创作中心核对提交结果。助手不会自动重传或重新提交。':
   u.review&&hasOpenDraft(v,'cover')?'请保留原投稿页，核对提示后补选封面。助手不会自动提交这条稿件。':
   u.review&&v.rows?.some(r=>r.canContinueSingle===true)?'原投稿页已关闭，请在创作中心核对已传稿件。其他排队成片可点「继续这条」，只上传所选的一条。':
@@ -2268,31 +2667,145 @@ function renderDelivery(v){
   u.review?'视频已经上传。请保留投稿页，在「成片」点该条的「补填信息」。已自行修改的稿件可点「只读复核」或「已处理」。':
   full?pageLimitHelp:
   u.uncertain&&tab===CLIPS?u.uncertain+' 条上传结果不明，已跳过以免重复上传。'+(canResume?'其余成片可单独继续或点「继续队列」。':'请核对原投稿页。'):
+  wait&&!canResume&&tab===CLIPS&&v.rows?.some(r=>r.mediaProblem&&['queued','blocked','login'].includes(r.phase))?
+   '排队文件缺失或变化。请恢复原文件，在全部成片下方点「检查成片文件」。':
   wait&&!canResume&&!u.active&&tab===CLIPS?'需单独处理的成片，请核对后点该条的「继续这条」。':
-  auto()&&tab!==CLIPS?'仅本批 · 自动上传 22–34 代新剪出的单曲和合格段位，结束后自动关闭。'+publishingText(v.activeSettings?.publish||v.publish):
+  armed?'自动上传 22–34 代新单曲和合格段位。'+(current?'':savingUpload?.source===tab?'正在保存… ':'本页已记住。')+
+   (direct?(publish.cover==='local'?'本地封面':'推荐封面')+' · ':'')+groupSummary(publish):
   tab===CLIPS&&hasOpenDraft(v,'ready')?'点「查看投稿页」切换到对应稿件。请逐首选封面并手动发布，处理完同页所有稿件后再关闭窗口。':
   canResume&&tab===CLIPS?'「继续队列」会在同一投稿页逐首添加独立稿件。若达到页面上限，请先处理完当前页。':'';
  set('deliveryHint',hint);show('deliveryHint',!!hint);
  const queued=Math.max(0,wait-(scanning?1:0));
  const progressVisible=tab===originTab&&!progressHidden&&v.progress?.status==='running'&&v.progress.stage==='upload';
- const flags=[progressVisible?'':active,queued?'排队 '+queued+' 条':'',check?'待检查 '+check+' 条':'',out?'待手动发布 '+out+' 条':''];
+ const marked=tab===CLIPS?publicationRows(v,true).length:0;
+ const flags=[progressVisible?'':active,queued?'排队 '+queued+' 条':'',check?'待检查 '+check+' 条':'',out?'待手动发布 '+out+' 条':'',
+  marked?'已手动发布 '+marked+' 条':''];
  set('queueCount',flags.filter(Boolean).join(' · '));
- show('queueBar',!!(u.active||wait||check||out&&tab===CLIPS));
+ show('markPublished',tab===CLIPS&&publicationRows(v,false).length>0);
+ show('undoPublished',marked>0);
+ show('queueBar',!!(u.active||wait||check||out&&tab===CLIPS||marked));
  show('pause',!!u.active);set('pause',u.paused?'正在暂停':scanning?'暂停等待':u.activePhase==='opening'?'暂停上传':'本条后暂停');
  show('queueLink',tab!==CLIPS);show('upload',!!canResume&&!u.active&&tab===CLIPS);
 }
-$('auto').onchange=()=>{if(latest){renderDelivery(latest);renderRecording(latest)}};
+$('auto').onchange=guarded(async()=>{
+ if(!latest||busy()||savingUpload||latest.noUpload||![OFFLINE,RECORD].includes(tab)){
+  $('auto').checked=auto();return;
+ }
+ const source=tab,entry=uploadKey(source),enabled=$('auto').checked;
+ savingUpload={source,enabled};
+ renderDelivery(latest);renderRecording(latest);
+ try{
+  const saved=await action('saveUploadDefault',{entry,enabled,autoPublish:!!latest.publish?.autoPublish});
+  if(saved?.[entry]!==enabled||latest.uploadDefaults?.[entry]!==enabled)throw Error('未能确认保存结果，请重新检查。');
+  flash('已保存 · '+(source===OFFLINE?'离线剪辑':'开练')+'自动上传已'+(enabled?'开启':'关闭'));
+ }catch(e){throw Error('自动上传开关未能确认保存。'+e.message)}
+ finally{savingUpload=null;renderDelivery(latest);renderRecording(latest);lockControls()}
+});
 for(const id of ['login','settingsLogin'])click(id,()=>{
  const u=latest?.delivery;
  return u?.active&&u.activePhase==='login'?action('focus',{id:u.active}):action('login');
 });
 click('pause',()=>action('pause'));click('upload',()=>resumeUploads((latest.rows||[]).filter(r=>canSelectClip(r)&&['queued','login','blocked'].includes(r.phase))));
 click('forget',async()=>{
- if(!await ask('清除助手登录？','请先保存重要稿件并关闭助手内的 B 站窗口。只清除助手中的登录和站点数据，日常浏览器不受影响。','清除登录'))return;
- $('auto').checked=false;renderDelivery(latest);await action('forget',{confirm:true});
+ if(!await ask('清除助手登录？','请先保存重要稿件并关闭助手内的 B 站窗口。将清除助手中的登录和站点数据，并关闭开练和离线剪辑的自动上传。日常浏览器不受影响。','清除登录'))return;
+ await action('forget',{confirm:true});
 });
 const lamps={'-4':'紫灯 AC','-3':'绿灯 EC','-2':'蓝灯 C',0:'未白',1:'白灯 HC',2:'闪灯 EXC',3:'全连 FC'};
+// Local bookkeeping only. Keep this snapshot separate from upload selection,
+// the queue filter and the current page, even when the view polls in the background.
+let publication=null;
+function publicationRows(v,undo){
+ if(!v||v.noUpload)return [];
+ return (v.rows||[]).filter(r=>r.out&&!r.cleared&&!r.uploadIdConflict&&r.publicationStamp&&
+  r.phase===(undo?'manualPublished':'ready'));
+}
+function syncPublication(){
+ if(!publication)return;
+ const {entries,undo,saving}=publication,selected=entries.filter(e=>e.box.checked);
+ const all=$('publicationAll');
+ all.checked=selected.length===entries.length;
+ all.indeterminate=selected.length>0&&!all.checked;
+ all.disabled=saving;
+ set('publicationCount','已选 '+selected.length+' / '+entries.length+' 条');
+ const current=new Map(publicationRows(latest,undo).map(r=>[r.id,r.publicationStamp]));
+ const stale=selected.some(e=>current.get(e.id)!==e.stamp);
+ const lock=busy()||latest?.delivery?.active||writingPrefs||retentionSaving;
+ const hint=publication.error||(stale?'清单中的稿件已变化，请取消后重新打开。':'');
+ show('publicationError',!!hint);set('publicationError',hint);
+ $('publicationCancel').disabled=saving;
+ $('publicationConfirm').disabled=saving||!!lock||stale||!selected.length;
+ set('publicationConfirm',saving?'正在保存…':(undo?'确认撤销':'确认标记')+'（'+selected.length+'）');
+}
+function openPublication(undo){
+ const dialog=$('publicationDialog'),rows=publicationRows(latest,undo);
+ if(busy()||latest?.delivery?.active||!rows.length||dialog.open)return;
+ // Undo starts with the latest batch. Older marks can be restored individually.
+ if(undo)rows.sort((a,b)=>b.bili.manualMark.at-a.bili.manualMark.at);
+ const last=undo&&rows[0].bili.manualMark.batch;
+ set('publicationTitle',undo?'撤销手动发布标记':'标记为已手动发布');
+ set('publicationHint',undo?'默认勾选上次标记的稿件。撤销后恢复为「待手动发布」，B 站上的稿件不受影响。':
+  '默认全选所有页，请取消勾选还没发布的歌曲。只更新本机记录，不会向 B 站投稿或删除录像。');
+ const list=$('publicationList'),content=document.createDocumentFragment();
+ const entries=rows.map(r=>{
+  const label=element('label'),box=element('input'),info=element('span','fill');
+  box.type='checkbox';box.checked=!undo||r.bili.manualMark.batch===last;
+  const title=r.meta?.title||r.title||filename(r.out);
+  const detail=[r.date,r.level?r.level+' 级':'',r.dj,r.score!=null&&r.score!==''?'EX '+r.score:'',
+   Number.isFinite(r.at)?'结算 '+stamp(Math.round(r.at)):''].filter(Boolean).join(' · ');
+  info.append(element('b','',title));
+  if(detail)info.append(element('small','',detail));
+  label.append(box,info);content.append(label);
+  return {id:r.id,stamp:r.publicationStamp,box};
+ });
+ publication={entries,undo,saving:false,error:''};
+ list.replaceChildren(content);syncPublication();dialog.showModal();list.scrollTop=0;
+}
+click('markPublished',()=>openPublication(false));
+click('undoPublished',()=>openPublication(true));
+$('publicationAll').onchange=()=>{
+ if(!publication||publication.saving)return;
+ for(const e of publication.entries)e.box.checked=$('publicationAll').checked;
+ syncPublication();
+};
+$('publicationList').onchange=syncPublication;
+$('publicationDialog').oncancel=event=>{if(publication?.saving)event.preventDefault()};
+$('publicationDialog').onclose=()=>{publication=null;$('publicationList').replaceChildren()};
+click('publicationConfirm',async()=>{
+ const sheet=publication;
+ if(!sheet||sheet.saving||$('publicationConfirm').disabled||busy())return;
+ const items=sheet.entries.filter(e=>e.box.checked).map(({id,stamp})=>({id,stamp}));
+ if(!items.length)return;
+ sheet.saving=true;sheet.error='';$('publicationList').inert=true;syncPublication();
+ try{
+  const result=await action('setManualPublication',{items,undo:sheet.undo,confirm:true});
+  if(!result)return;
+  $('publicationDialog').close();
+  if(sheet.undo)showRestored(result.count);
+  else{
+   const text=clipScope==='pending'?'已隐藏 '+result.count+' 条成片':'已标记 '+result.count+' 条手动发布记录';
+   flash(text,result.undoItems?.length?async()=>{
+    if(busy()||latest?.delivery?.active||latest?.noUpload)return;
+    const restored=await action('setManualPublication',{items:result.undoItems,undo:true,confirm:true});
+    if(restored)showRestored(restored.count);
+   }:null);
+  }
+  const focus=sheet.undo?'markPublished':'undoPublished';
+  if(!$(focus).hidden)$(focus).focus({preventScroll:true});
+ }catch(e){
+  sheet.error=e.message||'保存失败，请稍后重试。';
+ }finally{
+  sheet.saving=false;$('publicationList').inert=false;
+  if($('publicationDialog').open)syncPublication();
+ }
+});
 const charts=['SPB','SPN','SPH','SPA','SPL','DPN','DPH','DPA','DPL'];
+function showRestored(count){
+ if(tab===CLIPS){
+  resetClipScope('pending');renderClips(true);
+  $('clipsPending').focus({preventScroll:true});
+ }
+ flash('已恢复 '+count+' 条待手动发布记录。');
+}
 function empty(box,title,note,link,index=OFFLINE,glyph='film'){
  const panel=element('div','empty');panel.append(icon(glyph),element('b','',title),element('p','',note));
  if(link)button(panel,link,()=>navigate(index),'s');
@@ -2302,10 +2815,18 @@ function pager(id,total,size,page,change,unit='条'){
  const holder=$(id);holder.replaceChildren();
  const max=Math.max(1,Math.ceil(total/size));
  if(id==='clipPager')show(id,max>1);
- holder.append(element('span','',total+' '+unit+'　'+(page+1)+' / '+max+' 页'));
+ const status=element('span','',total+' '+unit+'　'+(page+1)+' / '+max+' 页');
+ status.id=id+'Status';holder.append(status);
  if(max>1){
-  button(holder,'上一页',()=>change(page-1),'s').disabled=page===0;
-  button(holder,'下一页',()=>change(page+1),'s').disabled=page+1>=max;
+  // Only a user-initiated page turn should move focus. Refreshes can also redraw the pager.
+  const turn=next=>{
+   change(next);
+   const heading=$(id==='clipPager'?'clipsHeading':'catalogHeading');
+   window.scrollTo({top:0});
+   heading.focus({preventScroll:true});heading.scrollIntoView({block:'nearest'});
+  };
+  button(holder,'上一页',()=>turn(page-1),'s').disabled=page===0;
+  button(holder,'下一页',()=>turn(page+1),'s').disabled=page+1>=max;
  }
 }
 function meta(r){
@@ -2320,21 +2841,21 @@ function clipDuration(r){
  return r.end-r.start-(omit?omit[1]-omit[0]:0);
 }
 function canSelectClip(r){
+ if(r.mediaProblem||r.audioWarning&&!r.phase)return false;
  return !!r.out&&typeof r.id==='string'&&!!r.id&&r.canSelectUpload!==false&&!r.cleared&&!r.uploaded&&!r.submissionAttempted&&!r.bili?.allowResend&&
   ['','queued','blocked','login'].includes(r.phase??r.bili?.phase??'');
 }
 function syncClipSelection(locked){
  if(tab!==CLIPS)return;
- const enabled=!!latest&&!latest.noUpload;
- show('selectionTools',enabled);show('selectionScope',enabled&&!!latest?.rows?.some(r=>r.out));
- if(!enabled)return;
+ const enabled=!!latest&&!latest.noUpload&&clipScope!=='published'&&selectableClips.size>0;
+ show('selectionTools',enabled);show('selectionScope',enabled);
  const count=checkedClips.size,total=selectableClips.size,all=$('selectAllClips');
  set('selectionScope',(queueOnly?'队列':'')+'所有页共 '+total+' 条可选');
- all.checked=!!total&&count===total;all.indeterminate=count>0&&count<total;all.disabled=locked||!total;
+ all.checked=!!total&&count===total;all.indeterminate=count>0&&count<total;all.disabled=!enabled||locked;
  set('selectAllText',all.checked?'取消全选':'全选');
  $('selectAllLabel').title=(all.checked?'取消勾选':'勾选')+'当前筛选下所有页的 '+total+' 条可上传成片';
  set('uploadSelected','上传所选（'+count+'）');
- $('uploadSelected').disabled=locked||!count;
+ $('uploadSelected').disabled=!enabled||locked||!count;
  $('uploadSelected').title=locked?'请先完成当前任务或核对稿件表单':count?'核对所选文件后上传到 B 站':'先勾选要上传的成片';
  for(const choice of $('results').querySelectorAll('[data-select-clip]')){
   const id=choice.dataset.selectClip;
@@ -2349,16 +2870,22 @@ $('selectAllClips').onchange=()=>{
 };
 const selectedRows=()=>[...selectableClips.values()].filter(r=>checkedClips.has(r.id));
 click('uploadSelected',async()=>{
+ const before=selectedRows();
+ if(!before.length||$('uploadSelected').disabled)return;
+ if(before.some(r=>!r.phase)&&!await prepareTask(CLIPS,true))return;
  const rows=selectedRows();
- if(!rows.length||$('uploadSelected').disabled)return;
- const count=rows.length,scope=queueOnly?'只看队列':'全部成片',plan=uploadPlan(rows);
- const prompt='下方列出了你在「'+scope+'」所有页中勾选的 '+count+' 条成片。只上传这些文件，每条单独一稿。'+
-  (count>1?'\n\n助手会在同一投稿页用「添加视频」逐首添加，分别填写信息，不合并分 P。若达到页面上限，请先处理完当前页。':'')+
-  '\n\n自动填表时请勿切换歌曲。'+(plan.count?'已排队的成片沿用原设置，以下 '+plan.count+' 条可能直接发布。':'')+'\n'+plan.text;
- if(!await ask(plan.count?'上传所选并自动发布 '+plan.count+' 条？':'上传所选的 '+count+' 条成片到 B 站？',prompt,plan.count?'确认上传并发布':'确认上传 '+count+' 条',plan.files))return;
+ if($('uploadSelected').disabled||rows.length!==before.length||rows.some((r,i)=>r.id!==before[i].id||r.out!==before[i].out)){
+  flash('成片状态已变化，请重新勾选。此次未上传。');return;
+ }
+ const count=rows.length,scope=queueOnly?'只看队列':clipScopeNames[clipScope],plan=uploadPlan(rows);
+ const prompt=(plan.reason?plan.reason+'\n\n':'')+'只上传「'+scope+'」所有页中勾选的 '+count+' 条，每条单独一稿。'+
+  (count>1?'同一投稿页逐首添加，不合并分 P。':'')+'自动填表时请勿切换歌曲。\n'+plan.text;
+ const title=plan.held?'上传 '+count+' 条，手动发布？':plan.count?'上传所选并自动发布 '+plan.count+' 条？':'上传所选的 '+count+' 条成片到 B 站？';
+ if(!await ask(title,prompt,plan.held?'确认仅上传':plan.count?'确认上传并发布':'确认上传 '+count+' 条',plan.files))return;
  const current=selectedRows();
  if(tab!==CLIPS||busy()||latest.noUpload||$('uploadSelected').disabled||current.length!==count||
-    current.some((r,i)=>r.id!==rows[i].id||r.out!==rows[i].out||r.phase!==rows[i].phase)){
+    current.some((r,i)=>r.id!==rows[i].id||r.out!==rows[i].out||r.phase!==rows[i].phase)||
+    JSON.stringify(uploadPlan(current))!==JSON.stringify(plan)){
   flash('成片状态已变化，请重新核对选择。此次未上传。');return;
  }
  await action('uploadSelected',{ids:rows.map(r=>r.id),confirm:true,...plan.params});
@@ -2367,7 +2894,7 @@ click('uploadSelected',async()=>{
 function renderClip(r){
  const row=element('article'),info=element('div','info'),actions=element('div','bar row-actions');
  row.dataset.id=r.id;
- if(!latest.noUpload){
+ if(!latest.noUpload&&clipScope!=='published'&&!isPublishedClip(r)){
   const choice=element('input','clip-choice');
   choice.type='checkbox';choice.dataset.selectClip=r.id;choice.disabled=true;
   choice.setAttribute('aria-label','选择成片 '+filename(r.out));
@@ -2379,27 +2906,48 @@ function renderClip(r){
   };
   row.append(choice);
  }
- info.append(element('b','',r.dan?r.dan+' 合格':r.title||filename(r.out)));
+ info.append(element('b','',r.dan?r.dan+(/^(SP|DP)/.test(r.dan)?'通过':' 合格'):r.title||r.manualTitle||filename(r.out)));
  const length=stamp(Math.round(clipDuration(r)));
- const detail=[r.gameVersion?'IIDX '+r.gameVersion:'',r.boundary?'完整单曲':r.chart,!r.dan&&r.level?r.level+' 级':'',lamps[r.lamp],r.dj,r.date,!latest.noUpload&&r.meta?.group?'合集 '+r.meta.group:'',length?'时长 '+length:''].filter(Boolean).join('  ·  ');
+ const detail=[r.gameVersion?'IIDX '+r.gameVersion:'',r.boundary?'旧版成片':r.chart,!r.dan&&r.level?r.level+' 级':'',lamps[r.lamp],r.dj,r.date,!latest.noUpload&&r.meta?.group?'合集 '+r.meta.group:'',length?'时长 '+length:''].filter(Boolean).join('  ·  ');
  info.append(element('small','',detail));
  const pending=['uncertain','review','blocked','duplicate','login','cover','unconfirmed','prepared'].includes(r.phase);
- const done=['ready','done','submitted'].includes(r.phase)||!r.phase;
- const status=!r.phase?r.bili?.allowResend?'仅限单独上传':'已导出':r.status;
- row.append(info,element('span','pill '+(pending?'alarm':done?'good':''),status),actions);
+ const tone=r.phase==='ready'?'manual':pending||(!r.phase&&r.bili?.allowResend)?'alarm':
+  ['done','submitted','manualPublished'].includes(r.phase)?'good':['opening','sending','checking','submitting'].includes(r.phase)?'processing':'';
+ const alert=!r.phase&&(r.mediaProblem?'文件待查':r.audioWarning?'声音待查':'');
+ const status=alert||(r.phase==='manualPublished'?'已手动发布':r.phase==='submitted'?'已提交':!r.phase?r.bili?.allowResend?'仅限单独上传':r.manualExport?'单独导出':'已导出':r.status);
+ row.append(info,element('span',alert?'pill alarm':tone?'pill '+tone:'pill',status),actions);
  button(actions,'首尾预览',()=>previewClip(r),'ghost');
  if(r.meta)button(actions,'投稿信息',()=>meta(r),'ghost');
+  if(r.manualExport&&r.estimatedRange&&!r.phase)
+   row.append(element('small','row-note warn','按估算范围导出，建议先检查首尾。'));
  if(!latest.noUpload&&r.uploadIdConflict)
   row.append(element('small','row-note warn','成片记录编号缺失或重复，为避免传错视频，已暂停这条的上传操作。'));
  if(!latest.noUpload&&!r.uploadIdConflict){
   const send=(op,params={})=>action(op,{id:r.id,...params});
   const change=(name,fn,c='')=>{const b=button(actions,name,fn,c);b.dataset.change='true';return b};
-  if(!r.phase)change('上传',async()=>{
-   const pref=uploadPrefs(r);
-   if(pref?.autoPublish&&!await ask('上传并自动发布这条成片？',publishingText(pref,r),'确认上传并发布',[filename(r.out)]))return;
+  if(!r.phase&&!r.mediaProblem&&r.audioWarning)change('仅上传',async()=>{
+   if(publishDirty&&!r.bili?.allowResend&&!await prepareTask(CLIPS,true,true))return;
+   if(!await ask('确认声音后仅上传？',r.audioWarning+'。这条只上传并填写投稿信息，不会自动发布。建议先用播放器检查成片。','仅上传',[filename(r.out)]))return;
+   const current=latest.rows.find(item=>item.id===r.id);
+   if(!current||current.out!==r.out||current.phase||current.uploadIdConflict||current.mediaProblem||
+      current.audioWarning!==r.audioWarning||busy()||latest.noUpload){
+    flash('成片状态已变化，请重新核对。此次未上传。');return;
+   }
+   await send('upload',{waitForLogin:true,acknowledgeSound:true});
+  }).dataset.uploadOne=r.id;
+  if(!r.phase&&!r.mediaProblem&&!r.audioWarning)change('上传',async()=>{
+    const draft=publishDirty&&!r.bili?.allowResend;
+    if(draft&&!await prepareTask(CLIPS,true))return;
+    const current=latest.rows.find(item=>item.id===r.id);
+    if(!current||current.out!==r.out||current.phase||current.uploadIdConflict||current.mediaProblem||current.audioWarning||busy()||latest.noUpload){
+     flash('成片状态已变化，请重新核对。此次未上传。');return;
+    }
+    const pref=uploadPrefs(current);
+    if((pref.autoPublish||draft)&&!await ask(pref.autoPublish?'上传并自动发布这条成片？':'上传这条成片到 B 站？',
+       publishingText(pref,current),pref.autoPublish?'确认上传并发布':'确认上传',[filename(r.out)]))return;
    await send('upload',{waitForLogin:true,...(pref?.autoPublish?{publishIds:[r.id]}:{})});
   }).dataset.uploadOne=r.id;
-  if(['queued','login','blocked'].includes(r.phase)&&latest.delivery?.active!==r.id)
+  if(!r.mediaProblem&&['queued','login','blocked'].includes(r.phase)&&latest.delivery?.active!==r.id)
    change('继续这条',()=>resumeUploads([r],true)).dataset.resumeOne=r.id;
   if(r.pageOpen)button(actions,'查看投稿页',()=>send('focus')).dataset.focusClip=r.id;
   if(r.pageOpen&&['review','uncertain','cover','prepared'].includes(r.phase))change('只读复核',()=>send('verify'));
@@ -2410,13 +2958,13 @@ function renderClip(r){
   if(['review','uncertain','ready','blocked','queued','duplicate','login','cover','prepared','unconfirmed'].includes(r.phase))change('已处理',async()=>{
    if(await ask('标记为已处理？','请确认已自行处理这份稿件。这将结束本地的上传待办，不会替你发布。','标记已处理'))await send('handled');
   },'ghost');
-  if(!r.pageOpen&&!r.submissionAttempted&&['review','uncertain','done','ready','duplicate','cover','prepared'].includes(r.phase))change('允许重传',async()=>{
+  if(!r.mediaProblem&&!r.pageOpen&&!r.submissionAttempted&&['review','uncertain','done','ready','duplicate','cover','prepared'].includes(r.phase))change('允许重传',async()=>{
    if(!await ask('允许重新上传？','请先在 B 站创作中心排除重复稿件。确认后仍然需要单独点「上传」，全选不会勾选它。','允许重传'))return;
    const fromQueue=queueOnly;
    await send('retry',{confirm:true});
    // A reset item leaves the queue filter. Keep its single-upload action in view.
    if(fromQueue){
-    const position=(latest.rows||[]).filter(item=>item.out).findIndex(item=>item.id===r.id);
+    const position=(latest.rows||[]).filter(item=>item.out&&inClipScope(item)).findIndex(item=>item.id===r.id);
     checkedClips.clear();queueOnly=false;clipPage=Math.max(0,Math.floor(position/clipPageSize));renderClips(true);
    }
    [...$('results').querySelectorAll('[data-upload-one]')].find(b=>b.dataset.uploadOne===r.id)?.focus();
@@ -2424,52 +2972,157 @@ function renderClip(r){
  }
  if(r.note&&!latest.noUpload&&!(r.phase==='queued'&&r.note==='等待上传'))
   row.append(element('small','row-note'+(pending?' warn':''),r.note));
+ if(r.mediaProblem||r.audioWarning||r.scoreOffer){
+  const line=element('div','media-alert'),desc=[r.mediaProblem,r.audioWarning,
+   r.scoreOffer?'可按成绩补剪「'+r.scoreOffer+'」':''].filter(Boolean).join(' · ');
+  line.append(element('small',r.mediaProblem||r.audioWarning?'warn':'',desc));
+  if(r.canRebuild)button(line,r.mediaProblem?'从原片补剪':r.audioWarning?'检查音轨':'按成绩补剪',
+   ()=>openRepair(r,!!r.scoreOffer&&!r.mediaProblem&&!r.audioWarning),'s').dataset.change='true';
+  row.append(line);
+ }
  return row;
 }
-const clipPageSize=20;
-let clipPage=0,clipKey='',skipKey='',queueOnly=false;
+const clipPageSize=20,clipScopeNames={pending:'未发布',published:'已发布',all:'全部'};
+let clipPage=0,clipKey='',skipKey='',queueOnly=false,clipScope='pending';
+let missingSources=new Set(),skipRequest=0;
+// Display only. Keep the transfer receipt and the user's explicit clear/restore
+// state intact. 'done', 'ready' and 'unconfirmed' have no publication proof.
+const isPublishedClip=r=>!!r.out&&['manualPublished','submitted'].includes(r.phase);
+const inClipScope=r=>clipScope==='all'||isPublishedClip(r)===(clipScope==='published');
+const clipFilters=[...$('clipFilters').querySelectorAll('[data-scope]')];
+function resetClipScope(scope){
+ if(clipScope!==scope||queueOnly)checkedClips.clear();
+ clipScope=scope;queueOnly=false;clipPage=0;
+}
+function switchClipScope(scope){
+ resetClipScope(scope);renderClips(true);
+ clipFilters.find(b=>b.dataset.scope===scope)?.focus({preventScroll:true});
+}
+clipFilters.forEach((b,i)=>{
+ b.onclick=()=>switchClipScope(b.dataset.scope);
+ b.onkeydown=e=>{
+  const n=clipFilters.length,keys={Home:0,End:n-1,ArrowLeft:(i+n-1)%n,ArrowRight:(i+1)%n};
+  if(!Object.hasOwn(keys,e.key))return;
+  e.preventDefault();switchClipScope(clipFilters[keys[e.key]].dataset.scope);
+ };
+});
 click('queueFilter',()=>{checkedClips.clear();queueOnly=!queueOnly;clipPage=0;renderClips(true)});
 function renderClips(force=false){
  if(!latest)return;
  const rows=latest.rows||[],out=rows.filter(r=>r.out),skips=rows.filter(r=>!r.out);
- show('clipCount',!!out.length);set('clipCount',out.length>99?'99+':out.length);
+ const published=out.filter(isPublishedClip),unpublished=out.length-published.length;
+ show('clipCount',!!unpublished);set('clipCount',unpublished>99?'99+':unpublished);
+ $('clipCount').parentElement.title=unpublished?'未发布 '+unpublished+' 条':'成片';
+ $('clipCount').parentElement.setAttribute('aria-description','未发布 '+unpublished+' 条');
  set('counts',out.length+' 条成片 · '+skips.length+' 条跳过记录');
  if(tab!==CLIPS)return;
+ if(!out.length&&clipScope!=='pending')resetClipScope('pending');
+ show('clipFilters',!!out.length);show('clipsTitle',!out.length);
+ set('pendingCount',unpublished);set('publishedCount',published.length);set('totalCount',out.length);
+ for(const b of clipFilters){
+  const on=b.dataset.scope===clipScope;
+  b.setAttribute('aria-pressed',String(on));b.tabIndex=on?0:-1;
+ }
  const box=$('results'),size=clipPageSize;
- const pending=out.filter(r=>['opening','sending','checking','queued','blocked','login','uncertain','review','ready','submitting','prepared','cover','unconfirmed'].includes(r.phase));
- const filterable=!latest.noUpload&&pending.length>0&&pending.length<out.length;
+ const scoped=clipScope==='published'?published:clipScope==='all'?out:out.filter(inClipScope);
+ const pending=scoped.filter(r=>['opening','sending','checking','queued','blocked','login','uncertain','review','ready','submitting','prepared','cover','unconfirmed'].includes(r.phase));
+ const filterable=!latest.noUpload&&pending.length>0&&pending.length<scoped.length;
  if(!filterable&&queueOnly){checkedClips.clear();queueOnly=false}
  show('queueFilter',filterable);
- set('queueFilter',queueOnly?'显示全部':'只看队列');
+ set('queueFilter',queueOnly?clipScope==='all'?'显示全部':'返回未发布':'只看队列');
  $('queueFilter').setAttribute('aria-pressed',String(queueOnly));
- const list=queueOnly?pending:out;
+ const list=queueOnly?pending:scoped;
+ show('clearTools',!out.length||!!scoped.length||clipScope!=='published'&&!!skips.length);
+ show('mediaTools',!queueOnly&&!!(out.length||latest.hiddenClips));
+ const recoverable=!!(!queueOnly&&!out.length&&latest.hiddenClips);
+ cls('results','skip-only',!out.length&&!!skips.length&&!recoverable);
+ cls('results','recoverable',recoverable);cls('mediaTools','recoverable',recoverable);
+ cls('restoreClips','main',recoverable);cls('restoreClips','link',!recoverable);
+ show('auditClips',!!out.length);show('restoreClips',!!latest.hiddenClips);
+ set('restoreClips','找回记录（'+(latest.hiddenClips||0)+'）');
  selectableClips=new Map((latest.noUpload?[]:list.filter(canSelectClip)).map(r=>[r.id,r]));
  for(const id of checkedClips)if(!selectableClips.has(id))checkedClips.delete(id);
  clipPage=Math.max(0,Math.min(clipPage,Math.ceil(list.length/size)-1));
  const visible=list.slice(clipPage*size,(clipPage+1)*size);
- const sig=JSON.stringify([visible,list.length,clipPage,latest.noUpload,latest.delivery?.active,queueOnly]);
+ const sig=JSON.stringify([visible,list.length,clipPage,latest.noUpload,latest.delivery?.active,queueOnly,recoverable,clipScope,published.length,!!skips.length]);
  if(sig!==clipKey||force){
   box.replaceChildren(...visible.map(renderClip));
-  if(!visible.length)empty(box,'暂无成片','在离线剪辑里选择录像，导出的单曲视频会显示在这里。','去选择录像');
-  pager('clipPager',list.length,size,clipPage,n=>{clipPage=n;renderClips(true);window.scrollTo({top:0})});
+  if(recoverable)empty(box,'成片记录已隐藏','清空列表不会删除文件。找回记录会保留投稿状态，不会重新上传。');
+  else if(!visible.length&&clipScope==='published')empty(box,'暂无已发布成片','手动标记或 B 站确认投稿成功后，成片会显示在这里。');
+  else if(!visible.length&&published.length){
+   const panel=element('div','caught-up');
+   panel.setAttribute('role','status');
+   panel.append(icon('check'),element('b','','全部处理完毕'),element('p','','已发布的 '+published.length+' 条成片可随时查看。'));
+   button(panel,'查看已发布',()=>switchClipScope('published'),'link s');
+   box.append(panel);
+  }
+  else if(!visible.length&&skips.length)empty(box,'暂无成片','想保留其中一首？展开下方的「查看跳过记录」，点「单独导出」。');
+  else if(!visible.length)empty(box,'暂无成片','选择录像后，剪好的单曲和段位视频会显示在这里。','去选择录像');
+  pager('clipPager',list.length,size,clipPage,n=>{clipPage=n;renderClips(true)});
   clipKey=sig;
  }
- show('all',!!skips.length&&!queueOnly);set('skippedLabel','查看跳过记录（'+skips.length+'）');
+ show('all',!!skips.length&&!queueOnly&&clipScope!=='published');set('skippedLabel','查看跳过记录（'+skips.length+'）');
  if($('all').open){
-  const data=skips.map(r=>({file:r.f,at:r.at,title:r.key||r.dan||r.boundary?r.title||r.dan:'',reason:r.reason||r.edit?.warning||r.status||'未满足导出条件'}));
+  show('missingSourceHelp',skips.some(r=>missingSources.has(r.f)));
+  const data=skips.map(r=>({id:r.id,file:r.f,at:r.at,start:r.start,end:r.end,estimatedRange:r.estimatedRange,exportProblem:r.exportProblem||(missingSources.has(r.f)?'原录像缺失':''),
+   title:r.key||r.dan||r.boundary?r.title||r.dan:'',reason:r.reason||r.edit?.warning||r.status||'未满足导出条件'}));
   const key=JSON.stringify(data);if(skipKey!==key){reasons($('skipped'),data);skipKey=key}
  }
  lockControls();
 }
-$('all').ontoggle=()=>renderClips();
+$('all').ontoggle=guarded(async()=>{
+ const serial=++skipRequest;
+ missingSources.clear();renderClips();
+ if(!$('all').open||!latest?.rows?.some(r=>!r.out&&r.source&&r.f))return;
+ const files=await api('missingSkipSources');
+ if(serial!==skipRequest||!$('all').open)return;
+ missingSources=new Set(files);renderClips();
+});
 click('clearResults',async()=>{
- if(!await ask('清空已结束的记录？','将从列表移除已结束的成片和跳过记录。原录像、成片和投稿信息、灯表、每日记录都保留。\n\n待上传、待检查和待选封面的稿件仍会留在列表里。','清空列表'))return;
- const data=await action('clearResults',{confirm:true});
+ if(queueOnly||busy())return;
+ const scope=clipScope;
+ const message=scope==='published'?'只隐藏「已发布」中的成片记录。未发布的成片和跳过记录均保留。':
+  scope==='pending'?'只隐藏「未发布」中已结束的成片和跳过记录。已发布的成片仍可查看。':
+  '将隐藏两个分类中已结束的成片和跳过记录。';
+ if(!await ask('清空「'+clipScopeNames[scope]+'」中的记录？',message+'原录像、成片和投稿信息、灯表、每日记录都保留。\n\n待上传、待检查和待选封面的稿件仍会留在列表里。','清空列表'))return;
+ if(scope!==clipScope||queueOnly||busy())return;
+ const data=await action('clearResults',{confirm:true,scope});
  checkedClips.clear();
  progressHidden=true;drawProgress();clipPage=0;$('all').open=false;renderClips(true);
  flash('已移除 '+(data?.cleared||0)+' 条记录，保留所有文件。'+(data?.kept?'另保留 '+data.kept+' 条进行中或待处理的稿件。':''));
 });
 
+click('auditClips',()=>action('auditClips'));
+click('restoreClips',async()=>{
+ if(!await ask('找回已隐藏的成片记录？','恢复 '+(latest.hiddenClips||0)+' 条成片记录。跳过记录仍隐藏，投稿状态保留，不会重新上传。','找回记录'))return;
+ checkedClips.clear();resetClipScope('all');
+ await action('restoreClips',{confirm:true});
+});
+let repairRow=null;
+async function openRepair(r,score=false){
+ if(busy()||!r?.canRebuild)return;
+ const opt=await action('repairOptions',{id:r.id});
+ if(!opt||busy())return;
+ repairRow=r;
+ const tracks=opt.tracks||[];
+ set('repairSource',filename(r.f)+' · '+stamp(r.at)+'　'+filename(r.out));
+ set('repairFlag',tracks.length?r.mediaProblem||r.audioWarning||'':'原录像没有音轨，只能另存无声视频。');
+ show('repairFlag',!!$('repairFlag').textContent);
+ $('repairTrack').replaceChildren(...tracks.map(t=>new Option(t.label,String(t.index))));
+ if(tracks.length)$('repairTrack').value=String(r.audioIndex??0);
+ show('trackChoice',!!tracks.length);show('repairChoices',!!opt.score);
+ set('recoveredTitle',opt.score?'按成绩补剪为 '+opt.score+'，并更新灯表':'');
+ $('takeScore').checked=!!(score&&opt.score);
+ $('repairDialog').showModal();
+}
+click('repairCancel',()=>$('repairDialog').close());
+click('repairConfirm',async()=>{
+ if(!repairRow||busy())return;
+ const params={id:repairRow.id,audioIndex:Number(val('repairTrack')||0),score:$('takeScore').checked,confirm:true};
+ $('repairDialog').close();repairRow=null;
+ await action('rebuildClip',params);
+});
+click('previewRepair',async()=>{$('editor').close();await openRepair(activeRow)});
 let activeRow,shotSerial=0;
 async function preview(shot){
  const r=activeRow,seq=++shotSerial;
@@ -2490,6 +3143,7 @@ async function preview(shot){
 }
 function previewClip(r){
  activeRow=r;
+ show('previewRepair',!!r.canRebuild);
  set('editorTitle',r.meta?.title||filename(r.out));set('source',r.out);
  const omit=r.edit?.omit,lead=r.edit?.startFrame==null?'':'静音黑屏 '+(r.edit.blackEnd-r.edit.startFrame)+' 帧';
  const source=r.f&&stamp(r.at)?'原片 '+filename(r.f)+' 的 '+stamp(r.at)+' 处结算':'';
@@ -2537,7 +3191,7 @@ function renderLibrary(){
  $('songList').replaceChildren(rows);
  show('library',!!entries.length);show('noSongs',!entries.length);
  set('noSongs',catalog.length?'没有匹配的谱面，试试其他曲名或筛选条件。':catalogRequest||catalogDirty?'正在加载曲库…':'曲库为空，点击「检查更新」获取最新谱面。');
- pager('songPager',entries.length,size,songPage,n=>{songPage=n;renderLibrary();window.scrollTo({top:0})},'张谱面');
+ pager('songPager',entries.length,size,songPage,n=>{songPage=n;renderLibrary()},'张谱面');
 }
 for(const id of ['search','platformFilter','chartFilter','lampFilter'])$(id).oninput=()=>{songPage=0;renderLibrary()};
 click('update',()=>action('update'));

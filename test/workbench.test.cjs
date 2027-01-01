@@ -61,6 +61,7 @@ async function desktop(t,{rows=[],width=1220,height=840,scale=1,local=false}={})
     case 'changelog':return [{heading:'1.2.0-beta.1  本地测试版',notes:['本地变更记录']},
      {heading:'1.1.3-beta.1',notes:['同页多稿']}];
     case 'view':return state;
+    case 'saveUploadDefault':return state.uploadDefaults={...state.uploadDefaults,[body.entry]:body.enabled};
     case 'pick':return bridge.pick;
     case 'info':return 140;
     case 'image':{
@@ -219,7 +220,7 @@ test('U2/U3 · 清空保留开窗记录，不强制核对，隐藏的跳过原�
  await p.click('#confirmNo');assert.equal((await ops(p,'clearResults')).length,0);
  await p.click('#clearResults');await p.click('#confirmYes');
  await p.waitForFunction(()=>latest.rows.length===1);
- assert.deepEqual(await ops(p,'clearResults'),[{op:'clearResults',confirm:true}]);
+ assert.deepEqual(await ops(p,'clearResults'),[{op:'clearResults',confirm:true,scope:'pending'}]);
  assert.equal(await p.isVisible('[data-id=ready]'),true);
  assert.equal(await p.isDisabled('#clearResults'),true);
  await nav(p,1);await nav(p,2);
@@ -374,8 +375,8 @@ test('U9 · 模拟登录状态、未完成稿件保护与重传确认',async t=>
  await patch(p,{delivery:{...delivery,auth:'ready'}});
  assert.match(await p.innerText('#auth'),/验证|已登录/);
  await p.locator('#auto').check();
- assert.match(await p.innerText('#deliveryHint'),/本批.*自动关闭/);
- await nav(p,1);assert.equal(await p.isChecked('#auto'),true);
+ assert.match(await p.innerText('#deliveryHint'),/自动上传.*本页已记住/);
+ await nav(p,1);assert.equal(await p.isChecked('#auto'),false);
  await nav(p,0);assert.equal(await p.isChecked('#auto'),true);
  await p.evaluate(file=>{lab.pick=[file]},source);await p.click('#pickFiles');await p.click('#scan');
  assert.equal((await ops(p,'scan'))[0].upload,true);
@@ -384,7 +385,7 @@ test('U9 · 模拟登录状态、未完成稿件保护与重传确认',async t=>
  await p.click('#pause');assert.equal((await ops(p,'pause')).length,1);
  await patch(p,{busy:'',delivery:{...delivery,auth:'login',waiting:1,check:1},
    progress:{...start,stage:'finish',percent:100,status:'done',exported:1}});
- assert.equal(await p.isChecked('#auto'),false);
+ assert.equal(await p.isChecked('#auto'),true);
  await nav(p,2);assert.equal(await p.isVisible('#auto'),false);
  assert.equal(await p.isDisabled('#upload'),true);
  const row=p.locator('article[data-id=check]');
@@ -425,11 +426,11 @@ test('U9 · 旧队列按每条原设置警示自动发布，取消、批量和�
  await nav(p,2);
  assert.equal(await p.locator('[data-id="closed"]').getByText('允许重传').count(),0);
  await p.click('#upload');
- assert.match(await p.innerText('#confirmYes'),/发布/);
- assert.match(await p.innerText('#confirmText'),/1 条可能直接发布/);
+ assert.match(await p.innerText('#confirmYes'),/仅上传/);
+ assert.match(await p.innerText('#confirmText'),/混选.*不会自动提交/);
  const items=await p.locator('#confirmItems li').allTextContents();
  assert.equal(items.length,2);
- assert.match(items[0],/Flash Back.*自动发布.*IIDX-12/);
+ assert.match(items[0],/Flash Back.*需手动核对.*IIDX-12/);
  assert.match(items[1],/测试曲.*仅上传/);
  await p.click('#confirmNo');assert.deepEqual(await ops(p,'resume'),[]);
  await p.click('[data-resume-one="saved"]');await p.click('#confirmNo');
@@ -441,7 +442,7 @@ test('U9 · 旧队列按每条原设置警示自动发布，取消、批量和�
  await p.waitForFunction(()=>window.lab.ops.some(x=>x.op==='resume'));
  assert.deepEqual(await ops(p,'resume'),[{op:'resume',publishIds:['saved']}]);
  await p.check('#selectAllClips');await p.click('#uploadSelected');
- assert.match(await p.innerText('#confirmTitle'),/自动发布 1 条/);
+ assert.match(await p.innerText('#confirmTitle'),/上传 2 条，手动发布/);
  await p.click('#confirmYes');
  await p.waitForFunction(()=>window.lab.ops.some(x=>x.op==='uploadSelected'));
  const batch=await ops(p,'uploadSelected');
@@ -497,6 +498,36 @@ test('U9 · 1 条未确认不锁死 7 条排队，扫码可回到原窗口，投
  await checked(p);
 });
 
+test('B7 · 已上传或提交不明不收起，取得提交成功回执后自动移入历史',async t=>{
+ const draft=entry('auto-draft',1,'正在提交','submitting',{uploaded:true,submissionAttempted:true});
+ const p=await desktop(t,{rows:[draft]});
+ await nav(p,2);
+ assert.equal(await p.innerText('#clipCount'),'1');
+ for(const phase of ['prepared','submitting','unconfirmed']){
+  await patch(p,{rows:[{...draft,phase}]});
+  assert.equal(await p.isVisible('[data-id=auto-draft]'),true);
+  assert.equal(await p.innerText('#pendingCount'),'1');
+ }
+ await patch(p,{rows:[{...draft,phase:'submitted',status:'已提交',note:'可查看审核进度。'}]});
+ assert.equal(await p.isVisible('[data-id=auto-draft]'),false);
+ assert.equal(await p.isVisible('#clipCount'),false);
+ assert.equal(await p.innerText('#publishedCount'),'1');
+ assert.match(await p.innerText('#results'),/全部处理完毕/);
+ assert.equal(await p.isVisible('#toastUndo'),false);
+ await p.click('#clipsPublished');
+ assert.equal(await p.locator('#results .pill').innerText(),'已提交');
+ assert.equal(await p.isVisible('#undoPublished'),false);
+ assert.equal(await p.locator('#results input').count(),0);
+ assert.equal(await p.locator('[data-upload-one]').count(),0);
+ await patch(p,{rows:[plain,{...draft,phase:'submitted',status:'已提交'}]});
+ assert.equal(await p.innerText('#clipCount'),'1');
+ assert.equal(await p.isVisible('[data-id=ok]'),false);
+ await nav(p,0);await nav(p,2);
+ assert.equal(await p.isVisible('[data-id=ok]'),true);
+ assert.equal(await p.isVisible('[data-id=auto-draft]'),false);
+ for(const op of ['upload','resume','setManualPublication','clearResults'])assert.deepEqual(await ops(p,op),[]);
+ await checked(p);
+});
 test('U9 · 只看队列能找回第二页的旧任务，切换筛选不会发送或修改成片',async t=>{
  const older=entry('queued-old',1,'已排队','queued',{note:'等待上传'});
  const newer=Array.from({length:24},(_,i)=>entry('fresh-'+i,1,'已导出'));
@@ -509,7 +540,7 @@ test('U9 · 只看队列能找回第二页的旧任务，切换筛选不会发�
  assert.equal(await p.isVisible('[data-resume-one="queued-old"]'),true);
  assert.equal(await p.isVisible('#clipPager'),false);
  assert.equal(await p.isVisible('#all'),false);
- assert.equal(await p.innerText('#queueFilter'),'显示全部');
+ assert.equal(await p.innerText('#queueFilter'),'返回未发布');
  assert.equal(await p.isDisabled('#clearResults'),true);
  await p.click('#queueFilter');
  assert.equal(await p.isEnabled('#clearResults'),true);

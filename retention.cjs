@@ -1,6 +1,7 @@
 'use strict';
 const fs=require('node:fs'),path=require('node:path');
 const {randomUUID,createHash}=require('node:crypto');
+const {snapshotClip,checkClip}=require('./clip-identity.cjs');
 
 const retentionMode=value=>['afterExport','afterUpload'].includes(value)?value:'keep';
 const same=(a,b)=>typeof a==='string'&&typeof b==='string'&&path.normalize(a).toLowerCase()===path.normalize(b).toLowerCase();
@@ -18,12 +19,7 @@ function problem(e){
 function summary({id,file,mode,status,reason,total,confirmed,updated}){
  return {id,file,mode,status,reason,total,confirmed,updated};
 }
-function identity(file){
- const info=fs.lstatSync(file,{bigint:true});
- requireSafe(info.isFile()&&info.size>0n&&info.ino!==0n&&info.nlink===1n&&
-   same(file,fs.realpathSync.native(file)),'文件为空、存在链接或路径已变化');
- return [info.dev,info.ino,info.birthtimeNs,info.ctimeNs,info.mtimeNs,info.size].join(':');
-}
+const identity=file=>snapshotClip(file).identity;
 function receipt(row,start){
  // "uploaded" is also set while checking the form and on indeterminate
  // submissions. Only these final phases have a positive acknowledgement.
@@ -135,14 +131,15 @@ class Retention {
   }catch(e){return this.#keep(r,problem(e))}
  }
  #clip(r,row){
+  requireSafe(!row?.audioWarning&&!row?.mediaProblem,'有成片的声音或文件待检查，保留原录像');
   requireSafe(text(row?.id)&&same(row.f,r.file)&&row.ok===true&&!row.error&&!row.skip&&!row.cleared&&
    !row.edit?.warning&&this.state.rows.filter(x=>x.id===row.id).length===1&&this.state.rows.includes(row)&&
    !this.state.pending?.some(x=>(x?.id??x)===row.id),'成片归属不明、记录重复或存在待核对项');
   const out=row.out;
   requireSafe(text(out)&&path.isAbsolute(out)&&same(path.dirname(out),path.join(this.root,'clips'))&&
    /\.mp4$/i.test(out)&&!/\.part\.mp4$/i.test(out)&&!same(out,r.file)&&
-   number(row.mediaBytes)&&row.mediaBytes===fs.statSync(out).size,'成片未完整导出或校验信息已变化');
-  const stamp=identity(out);
+   number(row.mediaBytes),'成片未完整导出或校验信息已变化');
+  const {identity:stamp}=checkClip(this.root,row);
   requireSafe(stamp!==r.source,'成片和原录像身份冲突');
   return {id:row.id,out,identity:stamp,receipt:''};
  }

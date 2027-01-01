@@ -19,9 +19,9 @@ function build(){
  fs.copyFileSync(path.join(__dirname,'creator34.html'),path.join(stage,'creator34.html'));
  const compiler=path.join(process.env.SystemRoot,'Microsoft.NET/Framework64/v4.0.30319/csc.exe');
  cp.execFileSync(compiler,['/nologo','/target:exe','/platform:x64','/codepage:65001','/optimize+','/define:IIDX_FIXTURE',
-  '/reference:System.Windows.Forms.dll,System.Drawing.dll,System.Web.Extensions.dll',
+  '/reference:System.Windows.Forms.dll,System.Drawing.dll,System.Web.Extensions.dll,System.Security.dll',
   ...libs.map(f=>'/reference:'+path.join(stage,f)),'/out:'+path.join(stage,'IsolatedPublisher.exe'),
-  ...['desktop/Program.cs','desktop/RuntimeInstaller.cs','desktop/Publisher.cs','test/bili/Native34.cs'].map(f=>path.resolve(project,f))],
+  ...['desktop/Program.cs','desktop/RuntimeInstaller.cs','desktop/Publisher.cs','desktop/Recycle.cs','test/bili/Native34.cs'].map(f=>path.resolve(project,f))],
   {cwd:project,windowsHide:true,stdio:'inherit'});
  return stage;
 }

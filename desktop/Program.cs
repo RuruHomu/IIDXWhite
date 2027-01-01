@@ -9,15 +9,15 @@ using System.Web.Script.Serialization;
 using Microsoft.Web.WebView2.Core;
 using Microsoft.Web.WebView2.WinForms;
 using System.Runtime.InteropServices;
-[assembly: System.Reflection.AssemblyTitle("IIDX 白灯录像助手")]
-[assembly: System.Reflection.AssemblyVersion("1.4.0.4")]
-[assembly: System.Reflection.AssemblyFileVersion("1.4.0.4")]
-[assembly: System.Reflection.AssemblyInformationalVersion("1.4.0-beta.4")]
+[assembly: System.Reflection.AssemblyTitle("IIDX录像助手")]
+[assembly: System.Reflection.AssemblyVersion("1.4.0.8")]
+[assembly: System.Reflection.AssemblyFileVersion("1.4.0.8")]
+[assembly: System.Reflection.AssemblyInformationalVersion("1.4.0-beta.8")]
 
 namespace IIDX {
  using Map=Dictionary<string,object>;
  static class App {
-  public const string Caption="IIDX 白灯录像助手";
+  public const string Caption="IIDX录像助手";
   public static readonly string Base=AppDomain.CurrentDomain.BaseDirectory;
   public static readonly string Home=Environment.GetEnvironmentVariable("IIDX_HOME")??Base;
   public static bool Smoke, Local, Closing;

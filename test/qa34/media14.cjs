@@ -1,16 +1,17 @@
 'use strict';
-// With one input use the two-song IIDX 23 reference in complete-song mode.
-// With two inputs use the 22 PENDUAL TALISMAN and 32 Satellite Burst captures
-// in score mode. No UI, network, OBS client, user data or real submission.
+// Supply the 22 PENDUAL TALISMAN and 32 Satellite Burst captures, in order.
+// Exercise a legacy preset, scored export, mark and undo in isolation.
+// No UI, network, OBS client, user data or real submission.
 const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict');
 const cp=require('node:child_process'),os=require('node:os'),{promisify}=require('node:util');
 const sleep=promisify(setTimeout);
-const appDir=fs.realpathSync(process.argv[2]),file=fs.realpathSync(process.argv[3]);
+assert.equal(process.argv.length,5,'Supply the packaged app directory and the 22 and 32 videos');
+const appDir=fs.realpathSync(process.argv[2]);
 const workspace=path.resolve(__dirname,'../..');
 assert.ok(appDir.startsWith(path.join(workspace,'desktop','packages','build-'))&&path.basename(appDir)==='app');
-assert.equal(path.extname(file).toLowerCase(),'.mp4');
-const files=process.argv[4]?[file,fs.realpathSync(process.argv[4])]:[file];
-const scored=files.length===2,sources=files.map(f=>fs.statSync(f));
+const files=process.argv.slice(3).map(f=>fs.realpathSync(f));
+for(const file of files)assert.equal(path.extname(file).toLowerCase(),'.mp4');
+const sources=files.map(f=>fs.statSync(f));
 const parent=path.join(workspace,'.verify');
 fs.mkdirSync(parent,{recursive:true});
 const lab=fs.mkdtempSync(path.join(parent,'two-songs-'));
@@ -46,9 +47,10 @@ cp.execFile[promisify.custom]=(program,args,opts)=>new Promise((resolve,reject)=
  cp.execFile(program,args,opts,(err,stdout,stderr)=>err?reject(err):resolve({stdout,stderr}));
 });
 for(const method of ['execSync','exec','spawnSync','execFileSync','fork'])cp[method]=deny;
-let pages=0;
+let pages=0,hostCalls=0;
 const cards=new Map();
 require(path.join(appDir,'desktop.cjs')).call=async(cmd,data)=>{
+ hostCalls++;
  const {clipId,op,meta:m}=data;
  if(cmd==='open'){pages++;return true}
  if(cmd==='focus')return true;
@@ -86,10 +88,11 @@ async function batch(){
  await app.act({op:'stop'});throw Error('Timeout');
 }
 async function test(){
- const rules=scored?[{level:10,group:'LV10'},{level:8,group:'8级精选'}]:[9,5].map(level=>({level,group:'IIDX-'+level}));
- const player=scored?{mode:'SP',side:'2P',levels:[10,8],minLamp:-4,capture:'auto'}:{capture:'all'};
+ const rules=[{level:10,group:'LV10'},{level:8,group:'8级精选'}];
+ const player={mode:'SP',side:'2P',levels:[10,8],minLamp:-4,capture:'all'};
  await app.act({op:'savePlayer',player});
- await app.act({op:'saveRetention',retention:'afterUpload'});
+ assert.equal('capture' in app.view().player,false);
+ await app.act({op:'saveRetention',retention:'keep'});
  await app.act({op:'savePublish',publish:{join:true,groupMode:'level',groupRules:rules,quiet:true,autoPublish:false}});
  const v=await batch();
  console.log(v.progress.message);
@@ -100,12 +103,23 @@ async function test(){
  assert.equal(v.progress.failed,0);assert.equal(v.progress.exported,2);
  assert.equal(cards.size,2);assert.equal(pages,1);
  for(const [i,r] of results.entries()){
-  assert.equal(r.edition,scored?[32,22][i]:23);assert.equal(r.level,rules[i].level);
+  assert.equal(r.edition,[32,22][i]);assert.equal(r.level,rules[i].level);
   assert.equal(r.group,rules[i].group);assert.equal(r.form.group,r.group);assert.equal(r.form.quiet,true);
   assert.equal(r.phase,'ready');assert.ok(r.bytes>10000);
-  if(scored)assert.equal(r.form.title,['【IIDX32】Satellite Burst SPH AC','【IIDX22】PENDUAL TALISMAN SPH FC'][i]);
-  assert.ok(Math.abs(r.first-(scored?[240.183,369.633]:[377.433,527.817])[i])<.04);
-  assert.ok(Math.abs(r.end-(scored?[400.25,522.583]:[510.583,671.517])[i])<.04);
+  assert.equal(r.form.title,['【IIDX32】Satellite Burst SPH AC','【IIDX22】PENDUAL TALISMAN SPH FC'][i]);
+  assert.ok(Math.abs(r.first-[240.183,369.633][i])<.04);
+  assert.ok(Math.abs(r.end-[400.25,522.583][i])<.04);
+ }
+ const before=hostCalls;
+ for(const undo of [false,true]){
+  const items=app.view().rows.filter(r=>r.phase===(undo?'manualPublished':'ready'))
+   .map(({id,publicationStamp:stamp})=>({id,stamp}));
+  assert.equal(items.length,2);
+  await app.act({op:'setManualPublication',confirm:true,items,undo});
+  const next=app.view().progress.delivery;
+  assert.equal(next.ready,undo?2:0);
+  assert.equal(next.manualPublished||0,undo?0:2);
+  assert.equal(hostCalls,before);
  }
  const twice=await batch();
  assert.equal(twice.progress.exported,0);
@@ -116,7 +130,7 @@ async function test(){
   const after=fs.statSync(f),source=sources[i];
   assert.equal(after.size,source.size);assert.equal(after.mtimeMs,source.mtimeMs);
  }
- fs.writeFileSync(path.join(lab,'proof.json'),JSON.stringify({results,inputs:files.length,scored,pages,duplicateBatchExports:0,localOnly:true,originalUnchanged:true},null,2));
+ fs.writeFileSync(path.join(lab,'proof.json'),JSON.stringify({results,inputs:files.length,scored:true,pages,duplicateBatchExports:0,marked:2,undone:2,markHostCalls:0,localOnly:true,originalUnchanged:true},null,2));
  console.log('PASS: 2 verified local MP4s, 2 routed cards in 1 memory transport. Reimport skipped 2. No external operations.');
 }
 test().catch(e=>{console.error(e);process.exitCode=1}).finally(()=>app.close());

@@ -5,8 +5,14 @@ const path = require('node:path');
 const codes = Object.freeze({'-4':'AC','-3':'EC','-2':'C',1:'HC',2:'EXC',3:'FC'});
 
 function clipTitle(row) {
+  if (row.manualExport===true && typeof row.manualTitle==='string' && row.manualTitle.trim()) return row.manualTitle;
   const edition=Number.isInteger(row.gameVersion)&&row.gameVersion>=22&&row.gameVersion<=34?row.gameVersion:row.gameVersion===0?'':34;
-  if (row.dan) return '【IIDX'+edition+'】'+row.dan.trim()+' 合格';
+  if (row.dan) {
+    const dan=row.dan.trim().replace(/\s+/gu,'');
+    if (/^(?:SP|DP)?(?:[初二三四五六七八九十]段|[一二三四五六七][级級]|[中皆][传伝])$/u.test(dan))
+      return '【IIDX'+edition+'】'+dan.replace('級','级').replace('伝','传')+'通过';
+    return '【IIDX'+edition+'】'+row.dan.trim()+' 合格';
+  }
   if (row.boundary) return '【IIDX'+edition+'】'+(row.title||'单曲');
   if (!row.title || !/^(SP[BNAHL]|DP[NAHL])$/.test(row.chart) || !Number.isInteger(row.lamp) || !codes[row.lamp])
     throw new Error('未能确认成片的曲名、谱面或灯色，已跳过');
@@ -58,13 +64,15 @@ async function selectEncoder(check) {
   throw new Error('显卡和 CPU 均无法编码 H.264，请检查 FFmpeg 是否完整。');
 }
 function encodePlan(row,source,tmp,audio=true,encoder='h264_nvenc') {
+  const track=row.audioIndex??0;
+  if(!Number.isInteger(track)||track<0||track>31)throw Error('请选择有效的录像音轨');
   const ranges=segments(row);
   const intro=audio && introFilter(row);
   const duration=ranges.reduce((n,[a,b])=>n+b-a,0);
   const args=['-hide_banner','-nostdin','-v','error','-n'];
   if (ranges.length===1) {
     args.push('-ss',stamp(row.start),'-i',source,'-t',stamp(duration),
-      '-map','0:v:0','-map','0:a:0?');
+      '-map','0:v:0','-map','0:a:'+track+(track?'':'?'));
     if (intro) args.push('-af',intro);
   } else {
     // Input-side seeks skip idle minutes without decoding them. The fade
@@ -77,7 +85,7 @@ function encodePlan(row,source,tmp,audio=true,encoder='h264_nvenc') {
       if(audio) {
         const fade=i===0?'out:st='+stamp(b-a-.025):'in:st=0';
         const opening=(i===0 && intro) ? intro+',' : '';
-        filter.push('['+i+':a:0]asetpts=PTS-STARTPTS,'+opening+'afade=t='+fade+':d=0.025[a'+i+']');
+        filter.push('['+i+':a:'+track+']asetpts=PTS-STARTPTS,'+opening+'afade=t='+fade+':d=0.025[a'+i+']');
         inputs.push('[a'+i+']');
       }
     }

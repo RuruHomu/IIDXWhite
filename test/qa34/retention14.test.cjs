@@ -9,7 +9,7 @@ test('1.4 原录像保留方式 · 升级默认为保留，选项持久化，离
   rows:[],history:{'a-SPH':2},done:{},player:{mode:'SP',side:'2P',minLamp:-2,levels:[8]}
  }});
  const {p}=lab;
- assert.equal(await p.inputValue('#captureMode'),'auto');
+ assert.equal(await p.locator('#captureMode').count(),0);
  assert.match(await p.innerText('#captureHint'),/22–34/);
  assert.doesNotMatch(await p.innerText('#prefsPlayer'),/22–33|34 代首条/);
  assert.match(await p.textContent('#scanScope'),/离线导入始终保留/);
@@ -58,7 +58,8 @@ test('1.4 原录像设置 · 小窗不溢出，操作中锁定，路径和回收
  });
  assert.ok(await p.isDisabled('#retentionMode'));
  assert.ok(await p.isDisabled('#saveRetention'));
- assert.match(await p.textContent('#recordRetention'),/回收站/);
+ assert.match(await p.textContent('#lastRetention'),/上场原片.*回收站/);
+ assert.doesNotMatch(await p.textContent('#recordRetention'),/已移入系统回收站/);
  assert.ok(await p.locator('#importRecording').isHidden());
  await p.locator('#retentionLog').evaluate(e=>e.open=true);
  assert.equal(await p.locator('#retentionList img').count(),0);

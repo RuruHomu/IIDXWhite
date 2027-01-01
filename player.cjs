@@ -13,6 +13,7 @@ const number=value=>{
 };
 function settings(input={}){
  const p={...defaults,...input};
+ // Accept persisted beta.5 settings, but never retain the obsolete bypass.
  if(p.capture!==undefined&&!['auto','all'].includes(p.capture))throw Error('请选择有效的单曲剪辑方式');
  if(!['SP','DP'].includes(p.mode)||!['1P','2P'].includes(p.side))throw Error('请选择游戏模式和 SP 侧位');
  if(!Array.isArray(p.levels)||!p.levels.length)throw Error('请至少选择一个谱面等级');
@@ -20,7 +21,7 @@ function settings(input={}){
  if(!rank(p.minLamp)||!grades.includes(p.minGrade))throw Error('请选择最低灯色和最低评分');
  if(typeof p.upgrade!=='boolean'||typeof p.record!=='boolean')throw Error('请确认再次剪辑的条件');
  return {mode:p.mode,side:p.side,levels:[...new Set(p.levels)].sort((a,b)=>b-a),minLamp:p.minLamp,
-  minGrade:p.minGrade,upgrade:p.upgrade,record:p.record,...(p.capture==='all'?{capture:'all'}:{})};
+  minGrade:p.minGrade,upgrade:p.upgrade,record:p.record};
 }
 function layout(p){return p.mode==='DP'?'DP':'SP-'+p.side}
 function selected(r,p){
@@ -50,7 +51,7 @@ function scoreOf(r,field='score'){
 function evaluate(r,p=defaults,history={},best={},produced=false){
  const skip=reason=>({reason,changes:[]});
  if(r.dan)return skip(r.pass===true?'':'段位未合格');
- if(r.boundary)return skip(r.ok&&r.sure&&r.edit?.version==='multi-1'?'':r.edit?.warning||'片头或结算不完整');
+ if(r.boundary)return skip('旧版片段缺少成绩，请重新分析原录像');
  const why=filter(r,p);
  if(why)return skip(why);
  const now=rank(r.lamp),old=rank(r.prev),local=rank(history[r.key]);
@@ -100,7 +101,7 @@ function initialize(state){
  for(const r of state.rows){
   if(!r.out)continue;
   if(r.segment)state.processed[r.segment]=true;
-  if(r.dan||r.boundary||!r.key||!chart.test(r.chart))continue;
+  if(r.manualExport||r.dan||r.boundary||!r.key||!chart.test(r.chart))continue;
   state.produced[r.key]=true;
   const best=state.personalBest[r.key]??={};
   if(rank(r.lamp)>rank(state.history[r.key]))state.history[r.key]=r.lamp;

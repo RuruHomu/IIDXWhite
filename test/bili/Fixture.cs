@@ -215,10 +215,14 @@ namespace IIDX {
     bool off=scenario=="off";
     string toggle=off?"":"$('auto').click();";
     if(String.IsNullOrEmpty(labKey)){
-     await w.ExecuteScriptAsync("$('files').value="+App.Serialize(Path.Combine(App.Base,"fixture.mp4"))+";$('files').dispatchEvent(new Event('input'));"+toggle+"$('scan').click()");
+     await w.ExecuteScriptAsync("$('files').value="+App.Serialize(Path.Combine(App.Base,"fixture.mp4"))+";$('files').dispatchEvent(new Event('input'));"+toggle);
+     await WaitUntil("!working&&!savingUpload&&!$('scan').disabled&&$('auto').checked==="+(off?"false":"true"),6);
+     await w.ExecuteScriptAsync("$('scan').click()");
     }else{
      await WaitUntil("latest.obsPort===44656",5);
-     await w.ExecuteScriptAsync("$('nav').children[1].click();$('pw').value="+App.Serialize(labKey)+";$('exe').value='IIDXReplay.exe';"+toggle+"$('begin').click()");
+     await w.ExecuteScriptAsync("$('nav').children[1].click();$('pw').value="+App.Serialize(labKey)+";$('exe').value='IIDXReplay.exe';"+toggle);
+     await WaitUntil("!working&&!savingUpload&&!$('begin').disabled&&$('auto').checked==="+(off?"false":"true"),6);
+     await w.ExecuteScriptAsync("$('begin').click()");
      labKey=null;
      await WaitUntil("latest.owner&&latest.uploadOnExit==="+(off?"false":"true")+"&&$('pw').value===''",18);
      await WaitUntil("latest.recording?.seen",28);
@@ -258,7 +262,7 @@ namespace IIDX {
      if(pages.Count>0||await w.ExecuteScriptAsync("latest.rows.some(r=>r.uploaded)")!="false")
       throw new Exception("关闭自动上传时仍开启投稿页或发送了文件");
     }else if(!interrupted)await WaitUntil("latest.rows.some(r=>r.phase==='ready')&&!latest.busy",720);
-    await WaitUntil("latest.progress?.status==='done'&&latest.progress.percent===100&&latest.progress.exported===1&&latest.progress.failed===0&&!$('auto').checked",6);
+    await WaitUntil("latest.progress?.status==='done'&&latest.progress.percent===100&&latest.progress.exported===1&&latest.progress.failed===0&&$('auto').checked==="+(off?"false":"true"),6);
     await Snap("处理完成");
     if(!interrupted&&!off){
      string id=App.Decode(await w.ExecuteScriptAsync("({id:latest.rows.find(r=>r.phase==='ready').id})"))["id"].ToString();

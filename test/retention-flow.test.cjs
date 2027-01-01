@@ -6,6 +6,12 @@ const fs=require('node:fs'),path=require('node:path'),cp=require('node:child_pro
 const assert=require('node:assert/strict'),{randomUUID}=require('node:crypto');
 const base=path.resolve(__dirname,'../.verify/beta3/retention');
 const cases={
+ split:'OBS split events never authorize treating the last file as the complete session',
+ audio:'hold silent exports and source, allow only explicit manual upload with no submission',
+ mixedAudio:'one silent song holds the source without holding other playable songs',
+ recover:'cleared and missing files can be rebuilt locally without requeueing or duplicating records',
+ recoverResend:'local repair after a resend request still requires an explicit single upload',
+ rescore:'a full-song export can opt into a local scored recut, without changing the prior file',
  bridge:'private IPC, settings migration and locked recording options',
  ownership:'refuse external recording, start interruption and conflicting stop events',
  confirmation:'both stop paths agree before eligibility, one path permits editing only',
@@ -116,9 +122,13 @@ async function run(which){
   }
  }
  mock('obs-websocket-js',{OBSWebSocket:FakeSocket});
+ mock('../audio-check.cjs',{inspectSound:async()=>scanner.silent||scanner.silentAt===scanner.encoded-1?'抽查未听到声音':'',
+  listAudio:async()=>[{index:0,label:'音轨 1'},{index:1,label:'音轨 2'}]});
+ mock('../boundary-level.cjs',{readLevel:async()=>12});
  cp.execFile=(exe,args,opts,cb)=>{
   const file=path.normalize(args.at(-1)),s=sources.get(file);let value='';
-  if(args.includes('format=duration'))value=String(durations.get(file)??(s?24:0));
+  if(args.includes('stream=index'))value='1';
+  else if(args.includes('format=duration'))value=String(durations.get(file)??(s?24:0));
   else if(args.includes('stream=width,height,avg_frame_rate,r_frame_rate'))
    value=JSON.stringify({streams:[{width:s.badVideo?1280:1920,height:1080,avg_frame_rate:'60/1'}]});
   else assert.ok(args.includes('stream=index')||args.includes('lavfi'),'unknown media probe');
@@ -268,6 +278,125 @@ async function run(which){
  }
  boot();
  switch(which){
+  case 'split':{
+   await mode('afterExport');
+   const c=source();await begin(c,true);
+   activeSocket.emit('RecordFileChanged',{newOutputPath:path.join(root,'part2.mkv')});
+   activeSocket.emit('RecordFileChanged',{newOutputPath:c.file});
+   assert.equal((await view()).recording.split,true);
+   assert.equal((await view()).uploadOnExit,false);
+   const v=await job('finish');
+   assert.equal(v.lastRecording.split,true);assert.match(v.lastRecording.error,/分段/);
+   assert.equal(v.progress.upload,false);assert.equal(v.rows.length,0);
+   assert.equal(nativeCalls('scan').length,0);assert.equal(nativeCalls('choose').length,0);
+   assert.equal(nativeCalls('recordIdentity').length,0);assert.equal(recycled(),0);
+   assert.equal(fs.existsSync(c.file),true);
+   const n=await record(source(),true);
+   assert.equal(n.progress.exported,1);assert.equal(recycled(),1);break;
+  }
+  case 'mixedAudio':{
+   await mode('afterUpload');
+   const result=await record(source(['pass','pass'],{silentAt:0}),true);
+   const held=result.rows.find(r=>r.audioWarning),sent=result.rows.find(r=>!r.audioWarning);
+   assert.equal(result.progress.exported,2);assert.equal(result.progress.audioHeld,1);
+   assert.ok(held&&sent);assert.equal(held.canSelectUpload,false);assert.equal(sent.phase,'ready');
+   assert.equal(nativeCalls('choose').length,1);assert.equal(nativeCalls('choose')[0].id,sent.id);
+   assert.equal(result.retentionLatest.status,'retained');assert.equal(recycled(),0);break;
+  }
+  case 'audio':{
+   await mode('afterExport');
+   await call('savePublish',{publish:{...(await view()).publish,autoPublish:true}});
+   const v=await record(source(['pass'],{silent:true}),true);
+   const r=v.rows[0];
+   assert.equal(v.progress.exported,1);assert.equal(v.progress.audioHeld,1);
+   assert.equal(r.canSelectUpload,false);assert.match(r.audioWarning,/声音/);
+   assert.equal(v.retentionLatest.status,'retained');assert.equal(recycled(),0);
+   assert.equal(nativeCalls('choose').length,0);
+   await assert.rejects(call('uploadSelected',{confirm:true,ids:[r.id]}));
+   await assert.rejects(call('upload',{id:r.id}),/声音/);
+   await assert.rejects(call('upload',{id:r.id,publishIds:[r.id],acknowledgeSound:true}));
+   const manual=await job('upload',{id:r.id,acknowledgeSound:true});
+   assert.equal(manual.rows[0].phase,'ready');assert.equal(manual.rows[0].publish.autoPublish,false);
+   assert.equal(nativeCalls('choose').length,1);assert.equal(recycled(),0);break;
+  }
+  case 'recoverResend':{
+   await mode('afterUpload');transfer=['uncertain'];
+   const v=await record(source(),true),row=v.rows[0],id=row.id;
+   assert.equal(row.phase,'uncertain');
+   boot();
+   await call('handled',{id});await call('retry',{id,confirm:true});
+   fs.unlinkSync(row.out);
+   const check=await job('auditClips',{}),before=nativeCalls('choose').length;
+   assert.equal(check.rows[0].canRebuild,true);assert.ok(check.rows[0].mediaProblem);
+   const repaired=await job('rebuildClip',{id,audioIndex:0,confirm:true,upload:true});
+   assert.equal(repaired.rows[0].mediaProblem,undefined);
+   assert.ok(fs.existsSync(repaired.rows[0].out));
+   assert.ok(repaired.rows[0].bili.allowResend);assert.equal(repaired.rows[0].canSelectUpload,false);
+   await assert.rejects(call('uploadSelected',{ids:[id],confirm:true}));
+   assert.equal(nativeCalls('choose').length,before);assert.equal(recycled(),0);break;
+  }
+  case 'recover':{
+   const src=offline(source()),files=[src];
+   const original=await job('scan',{files}),row=original.rows[0];
+   assert.equal(row.canRebuild,true);
+   await call('clearResults',{confirm:true});boot();
+   assert.equal((await view()).hiddenClips,1);
+   fs.unlinkSync(row.out);
+   const rescanned=await job('scan',{files,upload:true});
+   assert.equal(rescanned.rows.length,0);assert.equal(rescanned.progress.hiddenClips,1);
+   assert.equal(rescanned.progress.mediaIssues,1);
+   await assert.rejects(call('restoreClips',{}),/确认/);
+   const found=await job('restoreClips',{confirm:true}),id=row.id;
+   assert.equal(found.rows[0].id,id);assert.match(found.rows[0].mediaProblem,/成片/);
+   assert.equal(found.rows[0].canSelectUpload,false);assert.equal(found.hiddenClips,0);
+   await assert.rejects(call('rebuildClip',{id}),/确认/);
+   const options=await call('repairOptions',{id});assert.equal(options.tracks.length,2);
+   const invalid=await job('rebuildClip',{id,audioIndex:9,confirm:true});
+   assert.match(invalid.notice.message,/音轨/);assert.equal(invalid.rows[0].out,row.out);
+   const fixed=await job('rebuildClip',{id,audioIndex:1,confirm:true,upload:true});
+   assert.equal(fixed.rows.length,1);assert.equal(fixed.rows[0].mediaProblem,undefined);
+   assert.ok(fs.existsSync(fixed.rows[0].out));assert.notEqual(fixed.rows[0].out,row.out);
+   assert.equal(fixed.rows[0].audioIndex,1);assert.equal(fixed.rows[0].id,id);
+   assert.equal(fixed.rows[0].canSelectUpload,true);
+   assert.equal(fixed.known,original.known);assert.equal(nativeCalls('choose').length,0);
+   assert.equal(recycled(),0);boot();
+   assert.equal((await job('scan',{files,upload:true})).progress.exported,0);
+   assert.equal(nativeCalls('choose').length,0);
+   fs.appendFileSync(src,'changed');
+   await assert.rejects(call('repairOptions',{id}),/不符/);break;
+  }
+  case 'rescore':{
+   const player=(await view()).player,files=[offline(source())];
+   // A beta.5 export already exists on upgrade. No current API may create it.
+   const sourceId=require('../player.cjs').sourceId(files[0]);
+   const old={id:'legacy',boundary:true,ok:true,sure:true,title:'单曲 01',gameVersion:28,source:sourceId,
+    segment:sourceId+':2000:song',layout:'SP-1P',at:3,d:24,start:0,end:5,date:'2026-12-31',
+    f:files[0],out:path.join(root,'clips','【IIDX28】单曲 01.mp4'),edit:{lastFrame:300,version:multi.VERSION}};
+   fs.writeFileSync(old.out,'fixture legacy video',{flag:'wx'});
+   fs.writeFileSync(path.join(root,'practice.json'),JSON.stringify({
+    player:{...player,capture:'all'},rows:[old],history:{},done:{}
+   }));
+   boot();
+   const full=await view(),r=full.rows[0];
+   assert.ok(r.boundary);assert.equal(full.known,0);
+   assert.deepEqual(full.player,player);
+   const rescanned=await job('scan',{files,upload:true});
+   assert.equal(rescanned.progress.scoreOffers,1);assert.equal(rescanned.known,0);
+   assert.equal(rescanned.rows[0].out,r.out);assert.equal(rescanned.rows[0].boundary,true);
+   const id=r.id;assert.match((await call('repairOptions',{id})).score,/SPH HC/);
+   await call('savePlayer',{player:{...player,levels:[9]}});
+   assert.equal((await view()).rows[0].scoreOffer,'');
+   assert.equal((await call('repairOptions',{id})).score,'');
+   const blocked=await job('rebuildClip',{id,score:true,audioIndex:0,confirm:true});
+   assert.match(blocked.notice.message,/等级/);assert.equal(blocked.known,0);
+   await call('savePlayer',{player});
+   assert.ok((await view()).rows[0].scoreOffer);
+   const fixed=await job('rebuildClip',{id,score:true,audioIndex:0,confirm:true,upload:true});
+   assert.equal(fixed.rows.length,1);assert.equal(fixed.rows[0].id,id);
+   assert.equal(fixed.known,1);assert.ok(!fixed.rows[0].boundary);
+   assert.match(fixed.rows[0].out,/SPH HC/);assert.ok(fs.existsSync(r.out));
+   assert.equal(nativeCalls('choose').length,0);assert.equal(recycled(),0);break;
+  }
   case 'bridge':{
    assert.equal((await view()).retention,'keep');
    await assert.rejects(mode('permanent'));

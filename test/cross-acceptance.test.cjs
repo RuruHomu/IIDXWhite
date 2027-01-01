@@ -62,7 +62,7 @@ if(require.main===module){
  const options=(extra={})=>p.settings({...loose,...extra});
  const selected=(extra={},prior=false)=>truth.map(rowFor).filter(r=>!p.judge(r,history(r,prior),options(extra)).reason).map(r=>r.id);
 
- test('A01、A08 跨代成绩入口去重，段位整场优先，完整单曲须主动选择',()=>{
+ test('A01、A08 跨代成绩入口去重，段位整场优先，旧版参数不能绕过筛选',()=>{
   const {combine}=require('../sessions.cjs');
   const games=Array.from({length:13},(_,i)=>({
    version:22+i,side:'2P',gameStart:200*i+5,first:200*i+139,at:200*i+142,resultLast:200*i+157
@@ -73,7 +73,7 @@ if(require.main===module){
   assert.ok(ordinary.every(x=>!x.boundary));
   const full=combine(scores,games,[],[],true);
   assert.equal(full.length,13);
-  assert.ok(full.every(x=>x.boundary));
+  assert.deepEqual(full,ordinary);
   for(const pass of [true,false]){
    const course={menuStart:200,stop:800,end:790,at:780,course:true,pass};
    for(const all of [false,true]){
@@ -185,7 +185,8 @@ if(require.main===module){
   for(const item of [{boundary:true,edit:{version:'multi-1'}},{dan:'十段',pass:true}]){
    const r={...rowFor(truth[12]),...item};
    const state=history(r),opt=options({capture:'all'});
-   assert.equal(p.judge(r,state,opt).reason,'');
+   if(item.boundary)assert.match(p.judge(r,state,opt).reason,/成绩/);
+   else assert.equal(p.judge(r,state,opt).reason,'');
    p.complete(r,state,opt);
    assert.deepEqual(state.history,{});
    assert.deepEqual(state.personalBest,{});

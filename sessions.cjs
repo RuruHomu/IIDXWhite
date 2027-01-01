@@ -3,9 +3,8 @@
 // still owns its songs, so it cannot silently fall back to individual exports.
 const course=require('./course.cjs');
 const multi=require('./generations.cjs');
-const levels=require('./boundary-level.cjs');
 
-function combine(scores,games,menus,courses,all){
+function combine(scores,games,menus,courses){
  const result=[...courses];
  // A late score page can be the only evidence of the last song.
  // Never let it bypass a confirmed CLASS interval or affect the lamp log.
@@ -23,10 +22,6 @@ function combine(scores,games,menus,courses,all){
  for(const [i,h] of ordinary.entries()){
   const edition=version(h);
   const fields={...h,ordinal:i+1,version:edition};
-  if(all){
-   result.push({...fields,boundary:true});
-   continue;
-  }
   // The 34 reader retains its reference black frames and short-result
   // recovery. A second generic hit inside this play is not a second song.
   const hit=edition===34&&native.find(s=>overlaps(s,h)&&s.validRun!==false);
@@ -35,7 +30,7 @@ function combine(scores,games,menus,courses,all){
     pageStarts:h.pageStarts,resultLast:Math.max(hit.resultLast||0,h.resultLast||0)||undefined});
   }else result.push({...fields,multiScore:true});
  }
- if(!all)for(const hit of native){
+ for(const hit of native){
   if(!ordinary.some(g=>overlaps(hit,g)))result.push(hit);
  }
  return result.sort((a,b)=>a.at-b.at);
@@ -58,7 +53,7 @@ function createTracker(){
     log('IIDX '+c.version+' · 段位认定 · '+(c.warning||'检测到合格画面'));
    }
   }
-  return combine(scores,games,menus,verified,player.capture==='all');
+  return combine(scores,games,menus,verified);
  }
  function scanning(scores){
   if(dan.pending())return '正在核对段位进程';
@@ -89,21 +84,7 @@ async function prepare({id,f,d,date,h,player,inspect}){
   const read=await inspect(f,d,{...h,version:edition},date,player);
   Object.assign(row,read,{id,gameVersion:edition,edit:result.edit,start:result.start,end:result.end,ok:!read.error});
  }else{
-  if(!h.boundary||player.capture!=='all'){
-   row.error='未确认成绩，已按筛选设置跳过';row.sure=false;
-   return row;
-  }
-  row.boundary=true;
-  row.title='单曲 '+String(h.ordinal).padStart(2,'0')+' · '+date;
-  const result=await multi.refine(f,d,h);
-  row.gameVersion=result.version||row.gameVersion;
-  Object.assign(row,{edit:result.edit,ok:result.ok,start:result.start,end:result.end});
-  // Level is optional metadata for the upload destination. A cropped or
-  // unreadable footer must not change the clip decision or the lamp log.
-  if(row.ok){
-   const level=await levels.readLevel(f,h,row.gameVersion).catch(()=>undefined);
-   if(level!=null)row.level=level;
-  }
+  row.error='未确认成绩，已按筛选设置跳过';row.sure=false;
  }
  return row;
 }

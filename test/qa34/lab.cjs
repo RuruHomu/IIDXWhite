@@ -9,10 +9,10 @@ const {spawn} = require('node:child_process');
 const {once} = require('node:events');
 const {createInterface} = require('node:readline');
 const root = path.resolve(__dirname, '../..');
-const allow = new Set(['view','list','daily','changelog','savePlayer','saveRetention','savePublish','savePosting','importCharts']);
+const allow = new Set(['view','list','daily','changelog','savePlayer','saveRetention','savePublish','savePosting','saveUploadDefault','missingSkipSources','importCharts','setManualPublication','clearResults']);
 const guard = path.join(__dirname, 'deny-network.cjs');
 
-async function disposable(t, {source = root, data = null} = {}) {
+async function disposable(t, {source = root, data = null, localOnly=false} = {}) {
   const dir = fs.mkdtempSync(path.join(__dirname, 'run-'));
   const file = path.join(dir, 'practice.json');
   const folder = path.join(dir, '封面 目录');
@@ -53,7 +53,7 @@ async function disposable(t, {source = root, data = null} = {}) {
     await stop();
     const env = {...process.env};
     for (const k of Object.keys(env)) if (/^(IIDX_|NODE_OPTIONS$)/i.test(k)) delete env[k];
-    Object.assign(env, {IIDX_DESKTOP:'1', IIDX_DATA:dir, IIDX_NO_UPLOAD:'0',
+    Object.assign(env, {IIDX_DESKTOP:'1', IIDX_DATA:dir, IIDX_NO_UPLOAD:localOnly?'1':'0',
       IIDX_HEADLESS:'1', NODE_PATH:path.join(root,'node_modules')});
     const runtime=source!==root&&fs.existsSync(makeSource('node.exe'))?makeSource('node.exe'):process.execPath;
     app = spawn(runtime,['--require',guard,makeSource('assistant.cjs')], {

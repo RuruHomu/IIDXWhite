@@ -78,9 +78,9 @@ namespace IIDX {
 }
 '@
  [IO.File]::WriteAllText($source,$cases)
- $inputs=foreach($unit in 'Program','Studio','Bridge','Publisher','Smoke','RuntimeInstaller'){Join-Path $root "desktop\$unit.cs"}
+ $inputs=foreach($unit in 'Program','Studio','Bridge','Publisher','Smoke','RuntimeInstaller','Recycle'){Join-Path $root "desktop\$unit.cs"}
  $options=@('/nologo','/target:exe','/platform:x64','/codepage:65001','/main:IIDX.ObsHostTests',"/out:$runner",
-  '/reference:System.Windows.Forms.dll,System.Drawing.dll,System.Web.Extensions.dll',
+  '/reference:System.Windows.Forms.dll,System.Drawing.dll,System.Web.Extensions.dll,System.Security.dll',
   "/reference:$refs\Microsoft.Web.WebView2.Core.dll","/reference:$refs\Microsoft.Web.WebView2.WinForms.dll")
  & $compiler @options $source @inputs
  if($LASTEXITCODE -ne 0){throw 'OBS launch test compilation failed'}

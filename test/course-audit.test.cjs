@@ -94,7 +94,7 @@ test('段位 · 没有合格报告便已 GAME OVER 时，禁止串入下一局�
  assert.equal(courses[0].pass,false);
  assert.ok(courses[0].gameLast<140);
  const next={first:228,gameStart:163.25,at:230};
- assert.deepEqual(combine([], [next],menus,courses,true).map(h=>!!h.boundary),[false,true]);
+ assert.deepEqual(combine([], [next],menus,courses,true).map(h=>!!h.multiScore),[false,true]);
 });
 
 test('段位 · 最后一曲结算晚几秒出现，缺少起点的成绩也归入段位',()=>{

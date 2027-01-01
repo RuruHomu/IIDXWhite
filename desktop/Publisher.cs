@@ -139,7 +139,7 @@ namespace IIDX {
    var phase=App.Get(data,"phase");
    if(phase=="ready"&&!chosen){
     returnFromLogin=false;
-    banner.Text=args.ContainsKey("filename")?"登录已确认，正在准备这条成片。":"已确认登录   ·   回到白灯录像助手继续操作，登录信息保存在本机。";
+    banner.Text=args.ContainsKey("filename")?"登录已确认，正在准备这条成片。":"已确认登录   ·   回到IIDX录像助手继续操作，登录信息保存在本机。";
    }
    if(chosen){
     if(phase=="ready"&&App.Get(data,"entry")=="add")
@@ -301,10 +301,16 @@ namespace IIDX {
     throw new Exception("投稿页的文件入口已改变");
    string selection=App.Serialize(new{nodeId=Convert.ToInt32(list[0]),files=new[]{path}});
    Check(stamp,clipId);
-   selected.Add(clipId);chosen=true;selectionEpoch=stamp;
-   Text="B 站投稿  ·  "+selected.Count+" 条  ·  "+App.Caption;
-   banner.Text="正在添加第 "+selected.Count+" 条独立稿件   ·   请暂时不要切换稿件。";
-   await w.CallDevToolsProtocolMethodAsync("DOM.setFileInputFiles",selection);
+   // Keep the exact validated file readable but not replaceable while
+   // WebView2 resolves its path. Release it before polling upload progress.
+   using(var stream=new FileStream(path,FileMode.Open,FileAccess.Read,FileShare.Read)){
+    if(Recycle.UploadIdentity(stream.SafeFileHandle,path)!=App.Get(args,"mediaIdentity"))
+     throw new Exception("选择前成片已被移动、改写或替换，请核对文件");
+    selected.Add(clipId);chosen=true;selectionEpoch=stamp;
+    Text="B 站投稿  ·  "+selected.Count+" 条  ·  "+App.Caption;
+    banner.Text="正在添加第 "+selected.Count+" 条独立稿件   ·   请暂时不要切换稿件。";
+    await w.CallDevToolsProtocolMethodAsync("DOM.setFileInputFiles",selection);
+   }
    string evidence="none";
    if(!IsDisposed&&!loading&&stamp==epoch&&view.Source!=null&&Trusted(view.Source)){
     string observed=await w.ExecuteScriptAsync(observer+"&&"+observer+"(true)");

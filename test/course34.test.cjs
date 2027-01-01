@@ -99,6 +99,9 @@ if(['jp','payment','class','standard','03_dani','game_start08'].every(n=>fs.exis
   for(const name of ['jp','payment','class','standard','03_dani','game_start08']){
    const original=fs.readFileSync(local(name));
    assert.equal(original.length,640*360);
+   const cropped=Buffer.alloc(original.length);
+   for(let k=0;k<cropped.length-1923;k++)cropped[k]=Math.round(original[k+1923]*.40);
+   assert.equal(classSelect34(cropped),name==='03_dani',name+' dim cropped heading');
    for(const value of [1,.6])for(let y=-2;y<=2;y++)for(let x=-2;x<=2;x++){
     const g=Buffer.alloc(original.length),delta=x+y*640;
     for(let k=Math.max(0,delta);k<Math.min(g.length,g.length+delta);k++)

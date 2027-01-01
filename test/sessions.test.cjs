@@ -19,12 +19,14 @@ test('跨代 · 默认所有代按成绩筛选，旧代和新版原生检测不�
  assert.equal(hits[2].first,scores[2].first);
  assert.deepEqual(hits.slice(0,2).map(r=>r.ordinal),[1,2]);
 });
-test('跨代 · 全部完整单曲忽略成绩过滤，切回原设置保留选项',()=>{
+test('跨代 · 旧版全部剪辑输入也必须走成绩分支，迁移保留原条件',()=>{
  const hits=combine(scores,games,[],[],true);
  assert.deepEqual(hits.map(r=>r.version),[22,33,34]);
- assert.ok(hits.every(r=>r.boundary));
+ assert.deepEqual(hits,combine(scores,games,[],[]));
+ assert.ok(hits.every(r=>!r.boundary));
  const original=settings({mode:'DP',minGrade:'AAA',minLamp:2,levels:[10]});
  const all=settings({...original,capture:'all'});
+ assert.deepEqual(all,original);
  assert.deepEqual(settings({...all,capture:'auto'}),original);
  assert.throws(()=>settings({capture:'invalid'}));
 });
@@ -53,7 +55,8 @@ test('跨代 · 记录段位和完整单曲的去重标识，重选站位也不�
   const segment=segmentId('src',hit,'SP-1P');
   assert.equal(segment,segmentId('src',hit,'SP-2P'));
   const r={...kind,ok:true,sure:true,edit:{version:'multi-1'},segment};
-  assert.equal(judge(r,state,settings()).reason,'');
+  if(r.boundary)assert.match(judge(r,state,settings()).reason,/成绩/);
+  else assert.equal(judge(r,state,settings()).reason,'');
   complete(r,state,settings());
   assert.equal(judge(r,state,settings()).reason,'该片段已导出');
  }

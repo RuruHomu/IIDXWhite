@@ -102,6 +102,7 @@ test('34 代段位 · 快速确认、失败、缺失、历史、路过与多局�
  try{
   assert.equal(app.view().noUpload,true);
   await app.act({op:'savePlayer',player:{...app.view().player,capture:'all'}});
+  assert.equal('capture' in app.view().player,false);
   const report=await app.scan(file,'2026-12-30');
   const rows=app.state.rows;
   const counts=cases.map((kind,i)=>{
@@ -124,7 +125,11 @@ test('34 代段位 · 快速确认、失败、缺失、历史、路过与多局�
    assert.equal(c.outputs,positive?1:0,args);
    if(!positive){assert.ok(c.result,args);continue}
    assert.equal(c.games,4,args);
-   assert.ok(c.start>=2.6&&c.start<=3.5,args);
+   // The mode card (3-5s) confirms this is a course. Its selection page
+   // begins at 7s. These two independent fixtures deliberately show a
+   // different prior selection (七级) and final pass report (皆传).
+   assert.ok(c.start>=7&&c.start<=7.15,args);
+   assert.match(c.name,/^【IIDX34】SP皆传通过(?: \(\d+\))?\.mp4$/u,args);
    assert.ok(Math.abs(c.end-(c.kind==='noexit'?144:152))<.2,args);
   }
   assert.equal(report.outputs.length,4);

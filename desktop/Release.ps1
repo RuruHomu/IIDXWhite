@@ -55,7 +55,7 @@ try{
  foreach($file in $members){
   if(!$file -or $file -match '(?i)(?:^|\\)(?:\.verify|test|tests|fixture|clips|IIDX 数据|userdata|cookies|practice[^\\]*|upload-receipts\.json|retention\.json|areas\.user\.json|daily\.csv|mock\.html)(?:$|\\)|\.(?:log|bak|mp4|mkv|webm|mov|pfx|key|dpapi|tmp)$'){throw "Unexpected package member $file"}
  }
- foreach($file in 'catalog.cjs','retention.cjs','scan-report.cjs','legacy-reader.cjs','classic-panel.cjs','classic-panel.json','legacy-ribbon.cjs','legacy-ribbon.json','transition-panel.cjs','gameplay-check.cjs','gameplay-check.json','songs.json','sessions.cjs','boundary-level.cjs','boundary-level.json','generations.cjs','generations.json','mode-select.cjs','mode-select.json','course.cjs','goukaku.cjs','CHANGELOG.md','player.cjs','obs-video.cjs','obs-credential.cjs','result-reader.cjs','result-features.json','web\workbench.html','bili-settings.cjs','licenses\sources.txt'){
+ foreach($file in 'catalog.cjs','retention.cjs','scan-report.cjs','legacy-reader.cjs','classic-panel.cjs','classic-panel.json','legacy-ribbon.cjs','legacy-ribbon.json','transition-panel.cjs','gameplay-check.cjs','gameplay-check.json','songs.json','sessions.cjs','boundary-level.cjs','boundary-level.json','generations.cjs','generations.json','mode-select.cjs','mode-select.json','course.cjs','course-rank.cjs','course-rank.json','goukaku.cjs','CHANGELOG.md','player.cjs','obs-video.cjs','obs-credential.cjs','result-reader.cjs','result-features.json','web\workbench.html','bili-settings.cjs','audio-check.cjs','clip-identity.cjs','licenses\sources.txt'){
   if($members -notcontains $file){throw "Missing package member $file"}
  }
  $setupHash=(Get-FileHash -LiteralPath $setup).Hash

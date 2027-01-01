@@ -1,5 +1,6 @@
 'use strict';
-const fs=require('node:fs'),path=require('node:path');
+const path=require('node:path');
+const {checkClip}=require('./clip-identity.cjs');
 const {randomUUID}=require('node:crypto');
 const {deliver,fillAndVerify,applyCover,submitBatch}=require('./bili-form.cjs');
 const {publishFields,groupFor,drawCover}=require('./bili-settings.cjs');
@@ -22,7 +23,12 @@ function meta(r,preferences=r.publish){
  const group=groupFor(r,p);
  const title=clipTitle(r)+(Number.isInteger(r.copyIndex)&&r.copyIndex>1?' ('+r.copyIndex+')':'');
  const field=(label,value)=>value!=null&&value!==''?label+'：'+value:'';
- const details=r.dan?[(r.dan==='段位认定'?'':'段位认定　')+r.dan+' 合格']:r.boundary?[
+ const details=r.dan?[(r.dan.endsWith('段位认定')?'':'段位认定　')+r.dan+' 合格']:r.manualExport?[
+  r.key&&r.title&&!r.conflict&&!r.title.includes('\uFFFD')?'曲名：'+r.title:'单曲实录',
+  field('难度',[r.chart,r.level&&r.level+' 级'].filter(Boolean).join(' ')),
+  field('通关',!r.conflict?(r.lamp===0?r.lampKind==='FAILED'?'FAILED':'':lamps[r.lamp]):''),
+  field('DJ LEVEL',r.dj),field('EX SCORE',r.score),field('BP',r.bp)
+ ]:r.boundary?[
   'IIDX '+(r.gameVersion?r.gameVersion+' ':'')+'单曲实录',r.level?'谱面等级：'+r.level+' 级':''
  ]:[
   '曲名：'+r.title,'难度：'+r.chart+' '+r.level+' 级','通关：'+lamps[r.lamp],
@@ -36,7 +42,7 @@ function meta(r,preferences=r.publish){
 }
 const labels={
  queued:'已排队',opening:'打开投稿页',login:'等待扫码',sending:'上传中',checking:'核对表单',
- ready:'待手动发布',prepared:'上传完成',cover:'待选封面',review:'待核对',submitting:'正在提交',
+ ready:'待手动发布',manualPublished:'已手动发布',prepared:'上传完成',cover:'待选封面',review:'待核对',submitting:'正在提交',
  submitted:'已提交',unconfirmed:'提交结果待确认',uncertain:'核对上传结果',blocked:'待检查',done:'已手动处理',duplicate:'疑似已上传'
 };
 const resendable=new Set(['ready','review','uncertain','cover','prepared','done','duplicate']);
@@ -44,10 +50,13 @@ const toCheck=new Set(['uncertain','review','cover','prepared','unconfirmed']);
 const transferred=new Set(['checking','prepared','cover','ready','review','submitting','submitted','unconfirmed']);
 function ensure(v,msg){if(!v)throw Error(msg)}
 function phase(row){
+ // Keep the actual transfer receipt (phase + updated) intact for retention.
+ // A user's local mark is never a platform submission or permission to resend.
+ if(row.bili?.phase==='ready'&&row.bili.manualMark?.batch)return 'manualPublished';
  return row.bili?.phase||(row.uploaded?'uncertain':'');
 }
 function mayHaveSent(row){
- return row.uploaded||transferred.has(phase(row))||['sending','uncertain','done'].includes(phase(row));
+ return row.uploaded||transferred.has(phase(row))||['sending','uncertain','done','manualPublished'].includes(phase(row));
 }
 function sameFilePath(a,b){
  const normalized=file=>path.win32.normalize(path.resolve(file)).toLowerCase();
@@ -58,19 +67,9 @@ function fingerprint(r){
  return [r.key,r.lamp,r.score,r.bp].join('|');
 }
 function newExports(rows,before){
- return rows.filter(r=>r.out&&!r.cleared&&!r.submissionAttempted&&!r.uploaded&&!before.has(r.id)&&!phase(r));
+ return rows.filter(r=>r.out&&!r.manualExport&&!r.cleared&&!r.submissionAttempted&&!r.uploaded&&!before.has(r.id)&&!phase(r));
 }
-function checkedFile(root,row){
- const dir=fs.realpathSync(path.join(root,'clips'));
- let file;
- try{file=fs.realpathSync(row.out)}catch{throw Error('找不到成片，请检查 clips 目录')}
- ensure(path.dirname(file).toLowerCase()===dir.toLowerCase()&&/\.mp4$/i.test(file)&&!/\.part\.mp4$/i.test(file),'只允许上传成片目录内的完整 MP4');
- const stat=fs.statSync(file);
- ensure(stat.isFile()&&stat.size>0,'成片为空');
- ensure(row.mediaBytes==null||row.mediaBytes===stat.size,'成片大小发生变化，请核对文件');
- return {file,stat};
-}
-function fileFor(root,row){return checkedFile(root,row).file}
+function fileFor(root,row){return checkClip(root,row).file}
 class DeliveryQueue{
  constructor({state,root,save,log,meta,host,progress=()=>{},timing={},receipts=[]}){
   Object.assign(this,{state,root,save,log,meta,host,progress,timing});
@@ -104,7 +103,7 @@ class DeliveryQueue{
   const current=this.active&&this.state.rows.find(r=>r.id===this.active);
   return {auth:this.auth,active:this.active,paused:this.paused,waiting:this.waiting.length,
     activePhase:current?phase(current):'',activeMessage:this.activeMessage,
-    check:check.length,uncertain,review:check.length-uncertain,ready:this.state.rows.filter(r=>phase(r)==='ready').length,
+    check:check.length,uncertain,review:check.length-uncertain,ready:this.state.rows.filter(r=>r.out&&!r.cleared&&phase(r)==='ready').length,
     unconfirmed:check.filter(r=>phase(r)==='unconfirmed').length,submitted:this.state.rows.filter(r=>phase(r)==='submitted').length};
  }
  transition(r,to,note='',persist=true){
@@ -240,6 +239,8 @@ class DeliveryQueue{
     ensure(!this.paused,'已暂停');
     ensure(prepared.every(({row})=>this.windows.has(row.id)&&phase(row)==='prepared'&&!row.submissionAttempted),
      '投稿窗口或稿件状态发生变化');
+    // A previous file may have changed while later cards were being filled.
+    for(const {row} of prepared)checkClip(this.root,row);
     this.activeMessage='正在提交 '+prepared.length+' 条稿件';
     mark('submitting','正在向 B 站提交本批稿件。');
     attempted=true;
@@ -289,6 +290,9 @@ class DeliveryQueue{
  async dispatch(rows,{resume=false,single=false,selected=false,automatic=false,skipUncertain=false,waitForLogin=false,publish}={}){
   ensure(!this.active,'上传队列正在运行');
   ensure(rows.every(r=>r?.id&&r.out&&!r.cleared&&this.state.rows.includes(r)),'找不到本次导出的成片');
+  // Keep the final gate here too, even when a caller bypasses the batch filter.
+  if(automatic)rows=rows.filter(r=>!r.manualExport&&!r.audioWarning&&!r.mediaProblem);
+  ensure(rows.every(r=>!r.mediaProblem),'有成片文件待检查，已暂停上传');
   const ids=new Set(rows.map(r=>r.id));
   ensure(ids.size===rows.length,'选中的成片有重复，请重新选择');
   ensure(this.state.rows.filter(r=>ids.has(r.id)).length===rows.length,'存在重复的记录编号，已停止本次上传');
@@ -309,7 +313,7 @@ class DeliveryQueue{
   }
   // Freeze the settings here, not when the last MP4 finishes uploading.
   // Resuming a legacy row must never inherit permission from today's UI.
-  const snapshot=publishFields(publish),batch=randomUUID(),prepared=[];
+  const snapshot=publishFields(publish),batch=randomUUID(),prepared=[],unavailable=new Map();
   this.paused=false;
   for(const r of rows){
    if(!resume&&this.checkDuplicate(r))continue;
@@ -317,6 +321,16 @@ class DeliveryQueue{
     r.publish=publishFields(snapshot);r.publishBatch=batch;
    }else if(!r.publishBatch||!r.publish){
     r.publish=publishFields();r.publishBatch=batch;
+   }
+   if(r.audioWarning)r.publish={...r.publish,autoPublish:false};
+   // Pin older files as soon as their batch is requested, including songs
+   // behind a login prompt or a paused queue. Never re-pin on a retry.
+   if(!Object.hasOwn(r,'mediaIdentity')){
+    try{
+     const {stat,identity}=checkClip(this.root,r);
+     r.mediaBytes??=Number(stat.size);
+     r.mediaIdentity=identity;
+    }catch(e){unavailable.set(r,e)}
    }
    this.transition(r,'queued','等待上传',false);
   }
@@ -340,10 +354,14 @@ class DeliveryQueue{
    this.loginId='login';++this.monitor;
    if(this.auth!=='ready')this.auth='unknown';
    try{
-    const {file,stat:original}=checkedFile(this.root,r);
+    if(unavailable.has(r))throw unavailable.get(r);
+    const {file,identity:original}=checkClip(this.root,r);
     this.transition(r,'opening');
     report('打开投稿页 · '+m.title);
     const send=async(cmd,args)=>{
+     // Only the private native selection receives the identity. Never add it
+     // to a creator-page script or to the public posting metadata.
+     if(cmd==='choose')args={...args,mediaIdentity:original};
      const v=await this.host(cmd,args);
      if(cmd==='open'&&!signal.aborted)this.windows.add(r.id);
      return v;
@@ -356,13 +374,15 @@ class DeliveryQueue{
       if(next==='sending'){
        // A scan may take several minutes. The person can move or replace a
        // clip during that time, so verify it again before the native call.
-       const {file:current,stat}=checkedFile(this.root,r);
-       ensure(current===file&&stat.dev===original.dev&&stat.ino===original.ino&&
-        stat.size===original.size&&stat.mtimeMs===original.mtimeMs,'等待期间成片发生变化，请核对文件');
+       let current;
+       try{current=checkClip(this.root,r)}
+       catch{throw Error('等待期间成片发生变化，请核对文件')}
+       ensure(current.file===file&&current.identity===original,'等待期间成片发生变化，请核对文件');
       }
      }
      ++this.monitor;
      this.transition(r,next,next==='login'?'待扫码，尚未选择文件。':'');
+     if(next==='checking')checkClip(this.root,r);
      report((next==='login'?'等待扫码，登录后自动继续':labels[next])+' · '+m.title,next==='checking'?100:0);
     },pct=>report((pct===100?'已到 100%，等待 B 站确认':'上传 '+pct+'%')+' · '+m.title,pct),this.timing,
      {signal,waitForLogin:automatic||resume||waitForLogin});

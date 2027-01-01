@@ -20,7 +20,7 @@ namespace IIDX {
   bool started,closingCheck,closing,failed;
   protected override bool ShowWithoutActivation { get { return App.Smoke || base.ShowWithoutActivation; } }
   public Studio(){
-   Text=App.Caption+"   ·   IIDX 22–34";Icon=App.Icon;
+   Text=App.Caption;Icon=App.Icon;
    StartPosition=FormStartPosition.CenterScreen;MinimumSize=new Size(830,630);
    Size=new Size(1230,970);BackColor=Color.FromArgb(17,12,35);
    if(App.Smoke){Opacity=0;ShowInTaskbar=false;}

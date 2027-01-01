@@ -183,15 +183,17 @@ async function refine(file, duration, hit, observed) {
 
 // Verify actual encoded pictures before recording a successful automatic cut.
 // Manual cuts can intentionally start or end elsewhere.
-async function checkOutput(file,edit,audio=true) {
+async function checkOutput(file,edit,audio=true,estimated=false) {
   if (!edit || edit.manual || ![CUT_VERSION,'34-switch-1'].includes(edit.version)) return;
-  if (edit.blackStart!=null) {
+  if (edit.blackStart!=null || estimated) {
     const head=await decode(file,['-t','0.15'],scale);
-    if (head.length<N || !black(head.subarray(0,N),edit.headMask)) return '成片首帧未保留黑屏';
+    if (head.length<N) return '成片首帧无法解码';
+    if (edit.blackStart!=null && !black(head.subarray(0,N),edit.headMask)) return '成片首帧未保留黑屏';
   }
-  if (edit.lastFrame!=null) {
+  if (edit.lastFrame!=null || estimated) {
     const tail=await decode(file,['-sseof','-0.4'],scale);
-    if (tail.length<N || difference(tail.subarray(-N),reference(),edit.tailMask)>edit.matchError+1.2)
+    if (tail.length<N) return '成片末帧无法解码';
+    if (edit.lastFrame!=null && difference(tail.subarray(-N),reference(),edit.tailMask)>edit.matchError+1.2)
       return '成片末帧与参考转场不符';
   }
   if (audio && edit.startFrame!=null && edit.blackEnd>edit.startFrame) {

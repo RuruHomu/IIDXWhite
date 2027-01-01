@@ -151,7 +151,7 @@ test('1.3 · 原生曲库按平台及别名查询，桌面与 360 px 窄窗可�
  await p.selectOption('#platformFilter','manual');
  assert.equal(await count(p),0);
  await nav(p,'设置');
- await checkViewport(p,['captureMode','minLamp','minGrade','savePlayer']);
+ await checkViewport(p,['captureHint','minLamp','minGrade','savePlayer']);
  await manual(p);
  await p.fill('#manualCharts',two);
  await checkViewport(p,['manualCharts','importCharts']);
@@ -160,50 +160,52 @@ test('1.3 · 原生曲库按平台及别名查询，桌面与 360 px 窄窗可�
  await checkViewport(p,['manualResult']);
 });
 
-test('1.3 · 剪辑方式切换持久化，完整单曲不擦除 34 代筛选条件',async t=>{
+test('1.4 · 所有代共用成绩条件，重启后开练和离线保持同步',async t=>{
  const lab=await open(t),{p}=lab;
  p.setDefaultTimeout(9000);
- const save=async all=>{
+ const save=async grade=>{
   await p.click('#savePlayer');
-  await p.waitForFunction(all=>!writingPrefs&&(latest?.player?.capture==='all')===all,all);
+  await p.waitForFunction(grade=>!writingPrefs&&latest?.player?.minGrade===grade,grade);
   const saved=lab.saved().player;
-  assert.equal(saved.capture==='all',all);
+  assert.equal('capture' in saved,false);
   assert.equal(saved.side,'2P');
-  assert.equal(saved.minGrade,'AAA');
+  assert.equal(saved.minGrade,grade);
  };
- assert.equal(await p.inputValue('#captureMode'),'auto');
+ assert.equal(await p.locator('#captureMode').count(),0);
  await shot(p,'player');
  await nav(p,'离线剪辑');
  await shot(p,'offline');
  await p.click('#auto');
- assert.match(await read(p,'deliveryHint'),/自动上传 22–34 代.*单曲.*段位.*自动关闭/);
+ await p.waitForFunction(()=>!savingUpload);
+ assert.match(await read(p,'deliveryHint'),/自动上传 22–34 代.*单曲.*段位.*已记住/);
  await p.click('#auto');
  await nav(p,'设置');
  await p.click('#side2P');
  await p.selectOption('#minGrade','AAA');
- await p.selectOption('#captureMode','all');
- assert.ok(!await p.isVisible('#scoreModes')&&!await p.isVisible('#scoreThreshold'));
- await save(true);
+ assert.ok(await p.isVisible('#scoreModes')&&await p.isVisible('#scoreThreshold'));
+ await save('AAA');
  await lab.restart();
- assert.equal(await p.inputValue('#captureMode'),'all');
+ assert.equal(await p.locator('#captureMode').count(),0);
  for(const [tab,id] of [['离线剪辑','offlineSummary'],['开练','recordSummary']]){
   await nav(p,tab);
-  assert.match(await read(p,id),/完整单曲/);
+  assert.match(await read(p,id),/按成绩筛选.*2P.*AAA/);
   await p.click('#auto');
-  assert.match(await read(p,'deliveryHint'),/自动上传 22–34 代.*单曲.*段位.*自动关闭/);
+  await p.waitForFunction(()=>!savingUpload);
+  assert.match(await read(p,'deliveryHint'),/自动上传 22–34 代.*单曲.*段位.*已记住/);
   await p.click('#auto');
  }
  await nav(p,'设置');
- await p.selectOption('#captureMode','auto');
  assert.ok(await p.isVisible('#scoreModes')&&await p.isVisible('#scoreThreshold'));
  assert.equal(await p.isChecked('#side2P'),true);
  assert.equal(await p.inputValue('#minGrade'),'AAA');
- await save(false);
+ await p.selectOption('#minGrade','AA');
+ await save('AA');
  await lab.restart();
- assert.equal(await p.inputValue('#captureMode'),'auto');
+ assert.equal(await p.inputValue('#minGrade'),'AA');
  await nav(p,'离线剪辑');
- assert.match(await read(p,'offlineSummary'),/2P.*AAA/);
- assert.deepEqual(lab.ops.map(o=>o.op),['savePlayer','savePlayer']);
+ assert.match(await read(p,'offlineSummary'),/2P.*AA 及以上/);
+ assert.deepEqual(lab.ops.map(o=>o.op),['saveUploadDefault','saveUploadDefault','savePlayer',
+  'saveUploadDefault','saveUploadDefault','saveUploadDefault','saveUploadDefault','savePlayer']);
 });
 
 test('1.3 · 旧库离线叠加内置清单，保留灯表，坏文件禁止覆盖',async t=>{

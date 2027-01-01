@@ -10,15 +10,15 @@ using System.Security.Cryptography;
 using System.Runtime.InteropServices;
 using System.Collections.Generic;
 using Microsoft.Win32;
-[assembly: AssemblyTitle("IIDX 白灯录像助手")]
-[assembly: AssemblyProduct("IIDX 白灯录像助手")]
-[assembly: AssemblyDescription("IIDX 22–34 本机录制、剪辑与投稿")]
-[assembly: AssemblyVersion("1.4.0.4")]
-[assembly: AssemblyFileVersion("1.4.0.4")]
-[assembly: AssemblyInformationalVersion("1.4.0-beta.4")]
+[assembly: AssemblyTitle("IIDX录像助手")]
+[assembly: AssemblyProduct("IIDX录像助手")]
+[assembly: AssemblyDescription("IIDX 本机录制、剪辑与投稿")]
+[assembly: AssemblyVersion("1.4.0.8")]
+[assembly: AssemblyFileVersion("1.4.0.8")]
+[assembly: AssemblyInformationalVersion("1.4.0-beta.8")]
 namespace IIDX {
  static class Bootstrap {
-  const string Title="IIDX 白灯录像助手";
+  const string Title="IIDX录像助手";
   static readonly Assembly app=Assembly.GetExecutingAssembly();
   const long MB=1024*1024;
   [DllImport("kernel32.dll",CharSet=CharSet.Unicode,SetLastError=true)]

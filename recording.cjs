@@ -102,6 +102,7 @@ class Recording{
  view(){
   const s=this.session;if(!s?.owns)return null;
   return {exe:s.exe,seen:s.monitor.seen,manual:!s.timer,elapsed:Math.floor((performance.now()-s.started)/1000),
+   ...(s.split?{split:true}:{}),
    remaining:s.monitor.absent==null?null:Math.max(0,Math.ceil((s.monitor.graceMs-performance.now()+s.monitor.absent)/1000))};
  }
  release(s){
@@ -125,6 +126,13 @@ class Recording{
    }
    this.release(s);
   });
+  // A file-change event only names the *next* part. StopRecord may then
+  // return the last part twice, which is not proof we have the whole session.
+  ws.on('RecordFileChanged',()=>{
+   if(this.session!==s||!s.startSent||s.released||s.split)return;
+   s.split=true;
+   this.log('检测到 OBS 录制分段。本场保留所有原片，请停录后按顺序离线导入全部分段。');
+  });
   ws.on('RecordStateChanged',e=>{
    if(this.session!==s||!s.startSent)return;
    const beginning=['OBS_WEBSOCKET_OUTPUT_STARTING','OBS_WEBSOCKET_OUTPUT_STARTED'].includes(e.outputState);
@@ -141,7 +149,9 @@ class Recording{
    if(e.outputState==='OBS_WEBSOCKET_OUTPUT_STOPPED'||beginning&&s.seenStart){
     this.release(s);
     const error='录制已在 OBS 端结束，已解除进程监测。可离线导入原录像。';
-    this.log(error+' '+(e.outputPath||''));this.onInterrupted?.({error,file:e.outputPath});
+    this.log(error+' '+(e.outputPath||''));this.onInterrupted?.(s.split?{
+     split:true,error:'OBS 已分段并停止录制，请按顺序离线选择所有分段。',file:e.outputPath
+    }:{error,file:e.outputPath});
    }else if(e.outputState==='OBS_WEBSOCKET_OUTPUT_STARTED')s.seenStart=true;
   });
   try{
@@ -224,7 +234,7 @@ class Recording{
     s.sourceConfirmed=false;
     throw Error('OBS 返回的录制信息存在冲突，已保留原录像。请核对后离线导入');
    }
-   s.sourceConfirmed=!!(s.owns&&both);
+   s.sourceConfirmed=!!(s.owns&&both&&!s.split);
    if(!outputPath)throw Error('OBS 未返回文件路径，请在 OBS 录制目录核对');
    return outputPath;
   }catch(e){

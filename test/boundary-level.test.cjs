@@ -89,31 +89,20 @@ test('完整单曲 · 不接收段位、成绩分支、无有效结算区间或�
  }
  assert.equal(await levels.readLevel('IIDX34 12.mp4',hit,0),undefined);
 });
-test('完整单曲 · 等级只用于分流，读取失败仍出片且不计入灯表',async t=>{
+test('旧版不筛选参数不能凭完整首尾导出、读取等级或更新灯表',async t=>{
  const input={id:1,f:'IIDX34 12.mp4',date:'2026-12-29',d:148,h:{boundary:true,version:0,ordinal:1},
   player:player.settings({levels:[10],capture:'all'})};
- const result={ok:true,version:31,edit:{version:'multi-1'},start:3,end:142};
- t.mock.method(multi,'refine',async()=>result);
- let failed=false;
- const read=t.mock.method(levels,'readLevel',async()=>{
-  if(failed)throw Error('无法读取结算帧');
-  return 11;
- });
+ const refine=t.mock.method(multi,'refine',assert.fail);
+ const read=t.mock.method(levels,'readLevel',assert.fail);
  const row=await sessions.prepare(input);
- assert.equal(row.level,11);
- assert.equal(row.gameVersion,31);
- assert.equal(read.mock.calls[0].arguments[2],31);
+ assert.equal(row.ok,false);
+ assert.match(row.error,/成绩/);
+ assert.equal(row.level,undefined);
  const state={history:{},personalBest:{},produced:{},processed:{}};
- assert.equal(player.judge(row,state,input.player).reason,'');
- player.complete(row,state,input.player);
+ assert.ok(player.judge(row,state,input.player).reason);
+ player.observe(row,state,input.player);
  assert.deepEqual(state,{history:{},personalBest:{},produced:{},processed:{}});
- failed=true;
- const noLevel=await sessions.prepare(input);
- const {level,...rest}=row;
- assert.deepEqual(noLevel,rest);
- result.ok=false;
- assert.equal((await sessions.prepare(input)).ok,false);
- assert.equal(read.mock.calls.length,2);
  assert.equal((await sessions.prepare({...input,h:{course:true,pass:false}})).ok,false);
- assert.equal(read.mock.calls.length,2);
+ assert.equal(read.mock.calls.length,0);
+ assert.equal(refine.mock.calls.length,0);
 });

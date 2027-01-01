@@ -143,7 +143,14 @@ function classSelect34(gray){
  if(!(gray instanceof Uint8Array)||gray.length!==W*360)return false;
  models??=make(require('./mode-select.json'));
  const part=models.find(m=>m.version===34)?.courseHeader;
- return !!part&&!!aligned(gray,part,.43,.89);
+ if(!part)return false;
+ if(aligned(gray,part,.43,.89))return true;
+ // Slight cropping plus a fade can defeat the cheap bright-pair gate.
+ // Retry just this heading at stricter correlation without that gate.
+ // Only used in the short menu window, never to identify a pass.
+ for(let dy=-3;dy<=3;dy++)for(let dx=-3;dx<=3;dx++)
+  if(match(gray,part,.38,dy*W+dx)>.92)return true;
+ return false;
 }
 function gameOver(gray,version){
  models??=make(require('./mode-select.json'));
